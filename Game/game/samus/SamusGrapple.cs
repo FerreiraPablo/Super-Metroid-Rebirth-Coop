@@ -168,6 +168,54 @@ public partial class SamusGrapple : Node2D
     /// <summary>The block of the terrain the line holds; null where it holds none.</summary>
     private Block? _heldBlock;
 
+    /// <summary>Accessibility: the grapple block auto-aim snapped onto when firing; null for normal ray firing.</summary>
+    private Block? _snappedBlock;
+
+    /// <summary>Accessibility: pulsing corner-bracket reticle drawn on the nearest grapple block in range.</summary>
+    private TargetReticleNode? _reticle;
+
+    /// <summary>Accessibility: cooldown preventing hold-to-grapple from immediately re-latching on release.</summary>
+    private int _autoCatchCooldown;
+
+    /// <summary>Subtle pulsing corner-bracket indicator around a grapple block in range.</summary>
+    private sealed partial class TargetReticleNode : Node2D
+    {
+        public Rect2 Rect { get; set; }
+        public float Pulse { get; set; }
+        public Color Tint { get; set; } = new(0.45f, 0.95f, 1.0f);
+
+        public override void _Draw()
+        {
+            float pad = 1.0f + Pulse * 2.0f;
+            float len = 4.0f;
+            float alpha = 0.60f + Pulse * 0.35f;
+            Color col = Tint with { A = alpha };
+            Color shadow = new(0.02f, 0.04f, 0.08f, alpha * 0.8f);
+
+            Rect2 r = Rect.Grow(pad);
+            Vector2 tl = r.Position;
+            Vector2 tr = new(r.End.X, r.Position.Y);
+            Vector2 bl = new(r.Position.X, r.End.Y);
+            Vector2 br = r.End;
+
+            // Dark crisp outline behind corners for readability over bright lava / ceilings
+            DrawCorners(tl, tr, bl, br, len, shadow, 3.0f);
+            DrawCorners(tl, tr, bl, br, len, col, 1.0f);
+        }
+
+        private void DrawCorners(Vector2 tl, Vector2 tr, Vector2 bl, Vector2 br, float len, Color color, float width)
+        {
+            DrawLine(tl, tl + new Vector2(len, 0), color, width);
+            DrawLine(tl, tl + new Vector2(0, len), color, width);
+            DrawLine(tr, tr + new Vector2(-len, 0), color, width);
+            DrawLine(tr, tr + new Vector2(0, len), color, width);
+            DrawLine(bl, bl + new Vector2(len, 0), color, width);
+            DrawLine(bl, bl + new Vector2(0, -len), color, width);
+            DrawLine(br, br + new Vector2(-len, 0), color, width);
+            DrawLine(br, br + new Vector2(0, -len), color, width);
+        }
+    }
+
     /// <summary>Where the line met terrain it holds only by a mod's answer, which it holds for as long as that is solid; null where it holds none.</summary>
     private PixelRect? _heldTerrain;
 
@@ -400,6 +448,13 @@ public partial class SamusGrapple : Node2D
         // Its firing, like a beam shot's, takes back the asking again of a charge's sound.
         samus.ForgetChargingSoundResume();
         samus.Colours.ShowBeams(samus.Colours.BeamsOf(FiringBeams));
+
+        // Accessibility: if Grapple Auto Aim is enabled, snap toward the nearest grapple block in cone.
+        _snappedBlock = Game.Settings.CartridgePlay.Allows(samus.Room.Session, samus.GrappleAutoAim)
+            ? FindBestGrappleBlock(samus, useCone: true)
+            : null;
+        if (_snappedBlock is not null)
+            TryLatchSnapped(samus);
     }
 
     /// <summary>
@@ -427,9 +482,12 @@ public partial class SamusGrapple : Node2D
 
         _held?.Unlatched();
         _held = null;
-        if (_heldBlock is not null && _samus is not null)
+        if (_heldBlock is not null && _samus is not null
+            && !Game.Settings.CartridgePlay.Allows(_samus.Room.Session, _samus.PermanentGrappleBlocks))
             _samus.Room.Terrain.LetGoOf(_heldBlock);
         (_heldBlock, _heldTerrain) = (null, null);
+        _snappedBlock = null;
+        _autoCatchCooldown = 10;
         Swinging = null;
         _phase = Phase.Inactive;
     }
@@ -445,6 +503,130 @@ public partial class SamusGrapple : Node2D
         ForgetSwingNotTaken(samus);
         TakePickups(samus);
         ShowLine(samus);
+        UpdateAccessibility(samus);
+    }
+
+    /// <summary>Updates Grapple accessibility aids: hold-to-grapple auto-catch and the target reticle indicator.</summary>
+    /// <param name="samus">Samus, or any joined player.</param>
+    private void UpdateAccessibility(Samus samus)
+    {
+        if (_autoCatchCooldown > 0)
+            _autoCatchCooldown--;
+
+        bool canGrapple = samus.Inventory.Can(Equipment.GrappleBeam) && samus.State is not (DyingState or KnockedBackState);
+        bool autoAim = Game.Settings.CartridgePlay.Allows(samus.Room.Session, samus.GrappleAutoAim);
+        bool holdCatch = Game.Settings.CartridgePlay.Allows(samus.Room.Session, samus.GrappleHoldCatch);
+        bool showIndicator = Game.Settings.CartridgePlay.Allows(samus.Room.Session, samus.GrappleTargetIndicator);
+
+        Block? target = null;
+        if (!IsOut && canGrapple && (holdCatch || showIndicator))
+            target = FindBestGrappleBlock(samus, useCone: autoAim);
+
+        // Hold-to-Grapple auto-catch: while holding Grapple in range, automatically fire and latch.
+        if (holdCatch && !IsOut && !_standsHerAsItEnds && _autoCatchCooldown == 0 && canGrapple
+            && samus.Input.IsHeld(Actions.UseGrapple) && target is not null)
+        {
+            Fire(samus);
+            if (_snappedBlock is not null)
+                TryLatchSnapped(samus);
+        }
+
+        // Visual Target Indicator: subtle pulsing corner reticle on the nearest grapple block in range.
+        if (showIndicator && !IsOut && target is not null)
+        {
+            if (_reticle is null)
+            {
+                _reticle = new TargetReticleNode { Name = "GrappleReticle", ZAsRelative = false, ZIndex = RoomDepth.InFrontOfRoom };
+                AddChild(_reticle);
+            }
+
+            float pulse = (float)(0.5 + 0.5 * Math.Sin(samus.Room.Session.Clock.Updates * 0.16));
+            int slot = samus.Room.Session.PlayerSlot(samus);
+            _reticle.Tint = slot switch
+            {
+                1 => new Color(0.40f, 0.78f, 1.00f),
+                2 => new Color(0.45f, 1.00f, 0.58f),
+                3 => new Color(1.00f, 0.50f, 0.78f),
+                _ => new Color(0.45f, 0.95f, 1.00f),
+            };
+            Vector2 offset = samus.GlobalPosition - new Vector2(samus.Position.X.Whole, samus.Position.Y.Whole);
+            _reticle.GlobalPosition = offset;
+            _reticle.Rect = new Rect2(target.Rect.Left, target.Rect.Top, target.Rect.Width, target.Rect.Height);
+            _reticle.Pulse = pulse;
+            _reticle.Visible = true;
+            _reticle.QueueRedraw();
+        }
+        else if (_reticle is not null)
+        {
+            _reticle.Visible = false;
+        }
+    }
+
+    /// <summary>Finds the nearest valid grapple block within range of <paramref name="samus"/>.</summary>
+    /// <param name="samus">Samus, whose aim and reach are used.</param>
+    /// <param name="useCone">When true, uses a forgiving forward/overhead cone and slightly extended reach.</param>
+    /// <returns>The best latchable block, or null if none is in range.</returns>
+    private Block? FindBestGrappleBlock(Samus samus, bool useCone)
+    {
+        Room room = samus.Room;
+        PixelPosition origin = samus.GrapplePoint;
+        int maxReach = useCone ? Reach + 24 : Reach;
+        var area = new PixelRect(origin.X.Whole - maxReach, origin.Y.Whole - maxReach, maxReach * 2, maxReach * 2);
+
+        (int aimX, int aimY) = samus.AimDirection;
+        if (aimX == 0 && aimY == 0)
+            (aimX, aimY) = (samus.Facing == Facing.Right ? 1 : -1, -1);
+        double aimLen = Math.Sqrt(aimX * aimX + aimY * aimY);
+        double dirX = aimX / aimLen;
+        double dirY = aimY / aimLen;
+        double minCos = useCone ? Math.Cos(Math.PI * 60.0 / 180.0) : Math.Cos(Math.PI * 16.0 / 180.0);
+
+        Block? best = null;
+        double bestDist = double.MaxValue;
+        int maxReachSq = maxReach * maxReach;
+        foreach (Block block in room.Terrain.BlocksIn(area))
+        {
+            if (block.Type.Contact is not (BlockContact.Latch or BlockContact.LatchOnce))
+                continue;
+            double cx = block.Rect.Left + block.Rect.Width * 0.5;
+            double cy = block.Rect.Top + block.Rect.Height * 0.5;
+            double dx = cx - origin.X.Whole;
+            double dy = cy - origin.Y.Whole;
+            double distSq = dx * dx + dy * dy;
+            if (distSq < 16 || distSq > maxReachSq)
+                continue;
+
+            double dist = Math.Sqrt(distSq);
+            double cos = (dx * dirX + dy * dirY) / dist;
+            // With auto-aim cone enabled, also accept overhead grapple blocks while airborne.
+            bool overheadAir = useCone && !samus.IsOnGround && dy < -12;
+            if (cos < minCos && !overheadAir)
+                continue;
+
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = block;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Immediately latches onto the snapped auto-aim block if one was found on firing.</summary>
+    /// <param name="samus">Samus, whose grapple latches.</param>
+    private void TryLatchSnapped(Samus samus)
+    {
+        if (_snappedBlock is not { } block)
+            return;
+        _snappedBlock = null;
+        PixelPosition center = PixelPosition.FromWhole(block.Rect.Left + block.Rect.Width / 2, block.Rect.Top + block.Rect.Height / 2);
+        PixelOffset delta = center - samus.GrapplePoint;
+        _tip = center;
+        _length = Math.Max(1, (int)Math.Round(Math.Sqrt(delta.X.Whole * delta.X.Whole + delta.Y.Whole * delta.Y.Whole)));
+        _lineLength = _length;
+        ShowLineAs(CartridgeAngles.AngleClockwiseFromUp(-delta.X.Whole, -delta.Y.Whole), _length);
+        Latch(samus, null, block);
     }
 
     /// <summary>
@@ -887,7 +1069,7 @@ public partial class SamusGrapple : Node2D
         (_heldBlock, _heldTerrain) = (block, terrain);
         _phase = Phase.Latched;
         held?.Latched(_tip);
-        if (block is not null)
+        if (block is not null && !Game.Settings.CartridgePlay.Allows(samus.Room.Session, samus.PermanentGrappleBlocks))
             samus.Room.Terrain.LatchedOnto(block);
         samus.Room.Session.Sounds.Request(Sounds.GrappleLatch, channel: "weapons");
         // Seized, she holds the line but hangs where she is held. Otherwise the way the line was fired and what she

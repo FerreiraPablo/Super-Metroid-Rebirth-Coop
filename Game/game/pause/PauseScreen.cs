@@ -516,6 +516,21 @@ public partial class PauseScreen : GameMode, Menus.IPageRing
                 Session.OpenUpdate();
                 Restore();
 
+                if (_pendingTeleport is { } dest)
+                {
+                    _pendingTeleport = null;
+                    foreach (Player player in Session.Players)
+                    {
+                        if (player is Samus samus)
+                            samus.Grapple?.Release();
+                    }
+
+                    Godot.GD.Print($"[teleport] {dest.Scene} @ {dest.EntryPoint}");
+                    _playing.ChangeRoom(dest.Scene, new RoomEntry(dest.EntryPoint, PixelVelocity.Zero, Facing.Right));
+                    Session.Darkness.Restart(0, 0);
+                    return _playing;
+                }
+
                 // The pause cut off every sound as it opened: her sounds are asked for again as play is restored.
                 Session.Player.ResumeSoundsAfterSilence();
 
@@ -907,6 +922,14 @@ public partial class PauseScreen : GameMode, Menus.IPageRing
             {
                 BeginAreaSwitch(next);
                 return InUse.Stays;
+            }
+
+            // Accessibility: clicking a room on the pause map teleports all players there.
+            if (!leaving && _turn == PageTurn.None && (input.Pointer.Pressed || input.Pointer.Tapped)
+                && CartridgePlay.Allows(Session, new Settings.PlayerSettings(Session.Configuration).MapTeleport)
+                && TryMapTeleport(input.Pointer))
+            {
+                return InUse.Leaves;
             }
 
             if (Map().StepScroll(input))
@@ -1405,6 +1428,9 @@ public partial class PauseScreen : GameMode, Menus.IPageRing
     private bool StepReserves(bool confirm, Line chosen)
     {
         Inventory inventory = Samus.Inventory;
+        // The pour goes into the first living player's energy: a player dead waiting has none to pour, and comes
+        // back full besides, while reserves poured into them would be spent for nothing.
+        Player pourInto = Session.Players.FirstOrDefault(who => !who.IsDeadWaiting && !who.IsDying) ?? Samus;
         if (chosen.Equipment == ReserveMode)
         {
             if (!confirm || inventory.Capacity(Amounts.ReserveEnergy) == 0)
@@ -1437,11 +1463,11 @@ public partial class PauseScreen : GameMode, Menus.IPageRing
         if (Samus.Decides(Decisions.ReservesKeepTheRest))
         {
             int given = Math.Min(pour, Math.Min(
-                inventory.Capacity(Inventory.Energy) - inventory.Amount(Inventory.Energy),
+                pourInto.EnergyCapacity - pourInto.EnergyNow,
                 inventory.Amount(Amounts.ReserveEnergy)));
             if (given > 0)
             {
-                inventory.Restore(Inventory.Energy, inventory.Amount(Inventory.Energy) + given);
+                pourInto.SetEnergyNow(pourInto.EnergyNow + given);
                 inventory.Restore(Amounts.ReserveEnergy, inventory.Amount(Amounts.ReserveEnergy) - given);
                 // A count run out on an update that gave something leaves the pouring over, with no sound and the
                 // selector kept on its line: only a press starts it again, to end on that update with its sound.
@@ -1455,14 +1481,14 @@ public partial class PauseScreen : GameMode, Menus.IPageRing
             return true;
         }
 
-        int energy = inventory.Amount(Inventory.Energy) + pour, most = inventory.Capacity(Inventory.Energy);
+        int energy = pourInto.EnergyNow + pour, most = pourInto.EnergyCapacity;
         if (energy < most)
         {
             // Her reserves may fall short of a whole pouring; what they lack comes back off her energy.
             int reserves = inventory.Amount(Amounts.ReserveEnergy) - pour;
             if (reserves > 0)
             {
-                inventory.Restore(Inventory.Energy, energy);
+                pourInto.SetEnergyNow(energy);
                 inventory.Restore(Amounts.ReserveEnergy, reserves);
                 return true;
             }
@@ -1470,7 +1496,7 @@ public partial class PauseScreen : GameMode, Menus.IPageRing
             energy += reserves;
         }
 
-        inventory.Restore(Inventory.Energy, Math.Min(energy, most));
+        pourInto.SetEnergyNow(Math.Min(energy, most));
         inventory.Restore(Amounts.ReserveEnergy, 0);
         _pourLeft = null;
         _chosen = ReserveMode;
@@ -2062,8 +2088,56 @@ public partial class PauseScreen : GameMode, Menus.IPageRing
         ShowEquipment();
     }
 
+    /// <summary>Pending map-click teleport destination, executed cleanly once the pause screen closes.</summary>
+    private (string Scene, string EntryPoint)? _pendingTeleport;
+
     /// <summary>The map behind the page.</summary>
     private ScrollingMap Map() => _map ?? throw new InvalidOperationException("The pause screen has no map: the room is in no area.");
+
+    /// <summary>Accessibility: if <paramref name="pointer"/> clicked a valid room cell on the shown area map, teleports
+    /// all players to that room's entry point.</summary>
+    /// <param name="pointer">The mouse or touch pointer.</param>
+    /// <returns>True if a room was found and the player was teleported.</returns>
+    private bool TryMapTeleport(Pointer pointer)
+    {
+        if (Map().CellAt(pointer) is not { } cell)
+            return false;
+
+        string area = _shownArea.Length > 0 ? _shownArea : _playing.Room.Place.Area;
+        string? targetScene = null;
+        foreach ((string scene, RoomPlace place) in Session.Layout.Places)
+        {
+            if (place.Area != area)
+                continue;
+            IReadOnlyList<Vector2I> cells = Session.WorldIndex.ShapeOf(scene, Session.Layout.Shapes);
+            if (cells.Any(offset => place.MapCell.X + offset.X == cell.X && place.MapCell.Y + offset.Y == cell.Y))
+            {
+                targetScene = scene;
+                break;
+            }
+        }
+
+        if (targetScene is null)
+            return false;
+
+        // Find a valid entry point into the target room (prefer an exit leading into it, else any authored entry).
+        string? entryPoint = null;
+        foreach (AuthoredExit exit in Session.WorldIndex.Exits)
+        {
+            if (exit.LeadsTo is { } dest && dest.Room == targetScene)
+            {
+                entryPoint = dest.Exit;
+                break;
+            }
+        }
+
+        entryPoint ??= Session.WorldIndex.Exits.FirstOrDefault(e => e.Ref.Room == targetScene)?.Ref.Exit;
+        if (entryPoint is null)
+            return false;
+
+        _pendingTeleport = (targetScene, entryPoint);
+        return true;
+    }
 
     /// <summary>Puts the sign of where Samus is over her cell of the map, where the map now lies; it shows only on the map of her own area.</summary>
     private void PlaceIndicator()

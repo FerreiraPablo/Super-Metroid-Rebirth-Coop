@@ -185,6 +185,26 @@ public partial class Samus
     [Configuration("Gameplay:InfiniteSpaceJump", Key = "PlaySettings:InfiniteSpaceJump")]
     internal virtual partial bool InfiniteSpaceJump { get; }
 
+    /// <summary>Accessibility: touching a wall while spin jumping sticks to it so jumping launches a spin jump to the opposite wall. Off by default.</summary>
+    [Configuration("Gameplay:EasyWallJump", Key = "PlaySettings:EasyWallJump", Default = false)]
+    internal virtual partial bool EasyWallJump { get; }
+
+    /// <summary>Accessibility: firing the grapple beam snaps toward the nearest grapple block within a forgiving cone. Off by default.</summary>
+    [Configuration("Gameplay:GrappleAutoAim", Key = "PlaySettings:GrappleAutoAim", Default = false)]
+    internal virtual partial bool GrappleAutoAim { get; }
+
+    /// <summary>Accessibility: holding the grapple button automatically latches onto the first grapple block that enters range. Off by default.</summary>
+    [Configuration("Gameplay:GrappleHoldCatch", Key = "PlaySettings:GrappleHoldCatch", Default = false)]
+    internal virtual partial bool GrappleHoldCatch { get; }
+
+    /// <summary>Accessibility: highlights the nearest grapple block in range with a pulsing reticle. Off by default.</summary>
+    [Configuration("Gameplay:GrappleTargetIndicator", Key = "PlaySettings:GrappleTargetIndicator", Default = false)]
+    internal virtual partial bool GrappleTargetIndicator { get; }
+
+    /// <summary>Accessibility: keeps temporary/disappearing grapple blocks solid so they never crumble away. Off by default.</summary>
+    [Configuration("Gameplay:PermanentGrappleBlocks", Key = "PlaySettings:PermanentGrappleBlocks", Default = false)]
+    internal virtual partial bool PermanentGrappleBlocks { get; }
+
     /// <summary>
     /// Turning in the air with down held (#5401): falling aiming straight down, or with the arm out, down held with the way
     /// behind turns Samus, where the cartridge's falls on the way she faces. On by default.

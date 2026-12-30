@@ -48,6 +48,9 @@ public partial class Tripper : Enemy
     /// <summary>Whether it counts as showing its moving picture, and not its still one.</summary>
     private bool _showsMoving;
 
+    /// <summary>Accessibility delay counter while a player stands on the platform before it begins sinking.</summary>
+    private int _sinkDelay;
+
     /// <inheritdoc/>
     protected override void OnEnterRoom()
     {
@@ -77,11 +80,30 @@ public partial class Tripper : Enemy
         }
 
         int top = FastestMark * SpeedCurve.PartsPerMark;
+        int delayMult = Room.Session.Definition.CrumbleDelayMultiplier(Room.Session);
         if (sinking)
         {
-            _place = Math.Min(_place + SpeedCurve.PartsPerMark, top);
             int beforeY = Position.Y.Whole;
-            if (GoDown(curve.SpeedAt(_place)))
+            bool shouldSink = delayMult == 1;
+            if (delayMult > 1)
+            {
+                int needed = (delayMult - 1) * 30;
+                if (_sinkDelay >= needed)
+                    shouldSink = true;
+                else
+                    _sinkDelay++;
+            }
+
+            if (shouldSink)
+            {
+                _place = Math.Min(_place + SpeedCurve.PartsPerMark, top);
+                if (GoDown(curve.SpeedAt(_place)))
+                {
+                    _place = 0;
+                    Show(moving: false);
+                }
+            }
+            else
             {
                 _place = 0;
                 Show(moving: false);
@@ -92,11 +114,13 @@ public partial class Tripper : Enemy
         }
         else if (Position.Y.Whole < _restsAt)
         {
+            _sinkDelay = 0;
             _place = 0;
             Show(moving: false);
         }
         else
         {
+            _sinkDelay = 0;
             Show(moving: true);
             _place = Math.Min(_place + SpeedCurve.PartsPerMark, top);
             if (GoDown(-curve.SpeedAt(_place)))
