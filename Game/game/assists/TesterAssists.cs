@@ -30,6 +30,9 @@ public sealed partial class AssistSettings
     /// <summary>Each kind of ammunition she can hold any of never stays at none.</summary>
     public bool AmmoNeverRunsOut { get; set; }
 
+    /// <summary>Cheat: hold or press Jump mid-air to keep rising indefinitely (works for all players).</summary>
+    public bool? MoonJump { get; set; }
+
     /// <summary>She is given everything there is to collect, full, as a game begins or is loaded and as this is switched on.</summary>
     public bool GrantsAllEquipment { get; set; }
 
@@ -156,7 +159,10 @@ public sealed class TesterAssists : PlayAssists
         foreach ((string amount, int most) in FullAmounts)
         {
             inventory.SetCapacity(amount, most);
-            inventory.Fill(amount);
+            if (amount == Amounts.Energy)
+                session.Player.FillEnergy();
+            else
+                inventory.Fill(amount);
         }
 
         foreach (string location in session.WorldIndex.ItemTypes.Keys)
