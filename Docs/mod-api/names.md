@@ -299,6 +299,7 @@ The intents this game adds to the engine's own: what play and the menus read, ne
 | `menu_other` | The menus' other button, the cartridge's SELECT: what it does is each screen's own. |
 | `menu_third` | The menus' third button, the cartridge's X: what it does is each screen's own. |
 | `menu_fourth` | The menus' fourth button, the cartridge's Y: what it does is each screen's own. |
+| `coop_warp` | Co-op quick warp to Player 1 or a visible ally (bound to LT / RT triggers). |
 
 ## Kinds of hit
 

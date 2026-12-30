@@ -292,6 +292,11 @@ public partial class SuperMetroid : GameDefinition
     /// <summary>Play goes by the player's STYLE (<see cref="Schemes.SamusSchemes.Play"/>).</summary>
     public override Engine.Input.ControlScheme SchemeOfPlay(GameSession session) => session.Service<Schemes.SamusSchemes>().Play(session);
 
+    /// <summary>Up to four players play side by side on one machine, each on their own gamepad, sharing one arsenal and
+    /// evolving together: every player but the first joins by pressing Start on their gamepad, and a player who dies
+    /// with others living waits and rejoins the same way. One player alone is played exactly as before.</summary>
+    public override int MaxPlayers => 4;
+
     /// <inheritdoc/>
     public override Engine.Input.ControlScheme MenuScheme => Schemes.PlayInputs.Menus;
 
@@ -314,6 +319,73 @@ public partial class SuperMetroid : GameDefinition
     /// <returns>The words laid out, or null for a message that is shown as its picture.</returns>
     public override Engine.Ui.WrittenMessage? WritesMessage(GameSession session, string message, Engine.Ui.MessageLettering lettering) =>
         Menus.ItemMessages.Write(session, message, lettering);
+
+    /// <summary>Play goes by each joined player's own scheme, as <see cref="Schemes.SamusSchemes.PlayFor"/> gives it.</summary>
+    /// <param name="session">The session being played.</param>
+    /// <param name="player">The player to be played.</param>
+    public override Engine.Input.ControlScheme SchemeOfPlayFor(GameSession session, Engine.Actors.Player player) =>
+        session.Service<Schemes.SamusSchemes>().PlayFor(session, player);
+
+    /// <summary>Each player is given of their own situation, as they stand in the room they are in.</summary>
+    /// <param name="session">The session being played, with its room and whether play is held to the cartridge's.</param>
+    /// <param name="player">The player asked about.</param>
+    public override Engine.Input.SchemeSituation SituationOfPlayer(GameSession session, Engine.Actors.Player player)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(player);
+        return session.RoomInPlay is not null && player is Samus samus ? samus.SituationOf(Settings.CartridgePlay.Holds(session)) : Engine.Input.SchemeSituation.None;
+    }
+
+    /// <summary>Co-operative play is live wherever play is not held to the cartridge's: a recording, a movie, a demo
+    /// and TAS Sync are one player's, as they have always been.</summary>
+    /// <param name="session">The session being played.</param>
+    public override bool CoopLive(GameSession session) => !Settings.CartridgePlay.Holds(session);
+
+    /// <summary>No player joins while a sequence of the room stops play or the view's player is in a state that holds
+    /// play (such as arriving in Ceres, beaming in from a save, riding an elevator or using a station): ambient
+    /// room sequences that run throughout a room (such as Ceres's shaft or shaking) do not hold joins off.</summary>
+    /// <param name="session">The session being played.</param>
+    /// <param name="room">The room being played.</param>
+    public override bool CoopJoinAllowed(GameSession session, Engine.World.Room room) =>
+        room.StoppedBySequences == Engine.World.Stopped.Nothing && room.ViewPlayer.State.LetsPause;
+
+    /// <summary>A joined player who dies while others live falls where they fell, grapple and scope put away, and is
+    /// out of play until their gamepad brings them back: their death pose shows a little, then they are gone.</summary>
+    /// <param name="session">The session being played.</param>
+    /// <param name="room">The room they died in.</param>
+    /// <param name="player">The player who died.</param>
+    public override void OnLocalPlayerDeath(GameSession session, Engine.World.Room room, Engine.Actors.Player player)
+    {
+        if (player is Samus samus)
+        {
+            samus.SettleForDeath();
+            samus.BeginDeathPose();
+            // Her line is let go, not dropped on her: dropped, it would stand her where she fell each update she
+            // dies in, and she would never lie still dead.
+            samus.Grapple?.Release();
+            samus.Xray?.LeaveRoom();
+        }
+    }
+
+    /// <inheritdoc/>
+    public override CoopCameraMode CoopCameraModeOf(GameSession session) =>
+        new Settings.PlayerSettings(session.Configuration).CoopCamera;
+
+    /// <summary>Tapping LT or RT (or holding L + R and pressing Select) on a joined controller teleports that player to Player 1 or a visible ally.</summary>
+    /// <param name="input">That player's input for this update.</param>
+    public override bool CoopTeleportAsked(Engine.Input.GameInput input) =>
+        input.WasPressed(Data.Actions.CoopWarp)
+        || (input.IsHeld(Data.Actions.MenuPageLeft) && input.IsHeld(Data.Actions.MenuPageRight) && input.WasPressed(Data.Actions.MenuOther));
+
+    /// <inheritdoc/>
+    public override void OnCoopPlayerTeleport(GameSession session, Engine.World.Room room, Engine.Actors.Player player)
+    {
+        if (player is Samus samus)
+        {
+            samus.Grapple?.Release();
+            samus.Xray?.LeaveRoom();
+        }
+    }
 
     /// <summary>
     /// With MODERN BANNERS the item messages and the stations' notices are on the band (<see cref="VisorBand"/>), under the

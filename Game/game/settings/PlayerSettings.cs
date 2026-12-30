@@ -75,6 +75,13 @@ public readonly partial struct PlayerSettings(IConfiguration configuration)
     [Configuration("Gameplay:NoItemFanfare", Key = "PlaySettings:NoItemFanfare")]
     public partial bool NoItemFanfare { get; }
 
+    /// <summary>How co-op handles players who leave the main camera's view: FitAll (default), Teleport, or SplitScreen.</summary>
+    [Configuration("Coop:CoopCamera", Key = "PlaySettings:CoopCamera", Default = Engine.Core.CoopCameraMode.FitAll)]
+    public partial Engine.Core.CoopCameraMode CoopCamera { get; set; }
+
+
+
+
     /// <summary>The control STYLE (#4295): CLASSIC, the default, MODERN, CUSTOM, or a mod's (<see cref="Schemes.SamusSchemes"/>).</summary>
     [Configuration("Controls:Style", Key = "ControlSettings:ControlStyle", Default = Schemes.ClassicScheme.Called)]
     public partial string ControlStyle { get; set; }

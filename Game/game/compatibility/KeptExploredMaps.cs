@@ -159,21 +159,25 @@ public sealed class KeptExploredMaps : ISessionService
     public void MarkWhereSamusIs(GameSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        Player samus = session.Player;
-        Room room = samus.Room;
+        Room room = session.Player.Room;
         RoomPlace place = room.Place;
         if (place.Area.Length == 0 || !room.MapShown)
             return;
-        int x = samus.Position.X.Whole, y = samus.Position.Y.Whole;
-        if (x < 0 || y < 0 || x >= room.Terrain.WidthInPixels || y >= room.Terrain.HeightInPixels)
-            return;
+        foreach (Player samus in session.Players)
+        {
+            if (samus.IsDeadWaiting)
+                continue;
+            int x = samus.Position.X.Whole, y = samus.Position.Y.Whole;
+            if (x < 0 || y < 0 || x >= room.Terrain.WidthInPixels || y >= room.Terrain.HeightInPixels)
+                continue;
 
-        // No room runs past the edges of its map, so a cell of the room is a cell of the map.
-        int column = place.MapCell.X + x / room.MapCellSize.X;
-        int row = place.MapCell.Y + y / room.MapCellSize.Y;
-        MarkLive(column, row);
-        if (row > 0 && MapOf(session, place.Area).CellAt(column, row) is { ExploresAbove: true })
-            MarkLive(column, row - 1);
+            // No room runs past the edges of its map, so a cell of the room is a cell of the map.
+            int column = place.MapCell.X + x / room.MapCellSize.X;
+            int row = place.MapCell.Y + y / room.MapCellSize.Y;
+            MarkLive(column, row);
+            if (row > 0 && MapOf(session, place.Area).CellAt(column, row) is { ExploresAbove: true })
+                MarkLive(column, row - 1);
+        }
     }
 
     /// <summary>

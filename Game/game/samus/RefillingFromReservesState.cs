@@ -65,7 +65,7 @@ public partial class RefillingFromReservesState : PlayerState, IUntouchable, IPl
     {
         var samus = (Samus)owner;
         Inventory inventory = owner.Inventory;
-        int wanted = Math.Min(MostGiven(samus), inventory.Capacity(Amounts.Energy) - inventory.Amount(Amounts.Energy));
+        int wanted = Math.Min(MostGiven(samus), samus.EnergyCapacity - samus.EnergyNow);
         int given = Math.Min(wanted, inventory.Amount(Amounts.ReserveEnergy));
         if (given <= 0)
         {
@@ -74,9 +74,9 @@ public partial class RefillingFromReservesState : PlayerState, IUntouchable, IPl
         }
 
         inventory.Spend(Amounts.ReserveEnergy, given);
-        inventory.Add(Amounts.Energy, given);
+        samus.AddEnergy(given);
         // Once she is full, whatever is left in the tanks is lost.
-        if (inventory.Amount(Amounts.Energy) >= inventory.Capacity(Amounts.Energy))
+        if (samus.EnergyNow >= samus.EnergyCapacity)
             inventory.Spend(Amounts.ReserveEnergy, inventory.Amount(Amounts.ReserveEnergy));
         SoundRefill(owner);
 

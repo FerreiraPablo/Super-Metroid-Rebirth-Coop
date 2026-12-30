@@ -796,7 +796,7 @@ public partial class Kraid : Boss
     /// <inheritdoc/>
     protected override void Behave()
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         StepColours();
         if (_stage is Stage.Fighting or Stage.Growing)
             PushSamusOut(samus);

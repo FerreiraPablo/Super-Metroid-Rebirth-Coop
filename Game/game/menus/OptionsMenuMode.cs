@@ -568,6 +568,16 @@ public partial class OptionsMenuMode : GameMode
                     PlayFlag("Gameplay:FastSaves"),
                     PlayFlag("Gameplay:NoSavePrompt"),
                     PlayFlag("Gameplay:NoSavePause"),
+                    new("CO-OP CAMERA", () => new PlayerSettings(Session.Configuration).CoopCamera switch
+                    {
+                        CoopCameraMode.FitAll => "FIT ALL",
+                        CoopCameraMode.SplitScreen => "SPLIT",
+                        _ => "TELEPORT",
+                    }, by =>
+                    {
+                        var settings = new PlayerSettings(Session.Configuration);
+                        settings.CoopCamera = (CoopCameraMode)(((int)settings.CoopCamera + by + 3) % 3);
+                    }, About: "TELEPORT, FIT ALL, OR SPLIT (LT/RT WARPS)"),
                 ]),
             ], values: WideValueX),
 

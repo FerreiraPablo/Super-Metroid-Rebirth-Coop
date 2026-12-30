@@ -440,7 +440,7 @@ public partial class Draygon : Boss
     protected override void Behave()
     {
         long clock = Room.Session.Clock.Updates;
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         if (CannonsFire && clock % 64 == 0)
         {
             // One of its cannons, or none, picked by chance, fires at Samus if it is still whole.
@@ -989,7 +989,7 @@ public partial class Draygon : Boss
     protected virtual void StandSamusUp()
     {
         _holds = false;
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         samus.ComeToRest();
         samus.Velocity = PixelVelocity.Zero;
 

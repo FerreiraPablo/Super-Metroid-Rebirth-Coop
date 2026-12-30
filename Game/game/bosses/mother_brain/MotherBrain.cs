@@ -444,7 +444,7 @@ public partial class MotherBrain : Boss, IClosingStep, Engine.Actors.Components.
     /// <inheritdoc/>
     protected override void Behave()
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         switch (CurrentStage)
         {
             case Stage.Glass:

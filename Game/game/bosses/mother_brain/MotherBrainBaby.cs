@@ -317,7 +317,7 @@ public partial class MotherBrainBaby : Enemy
         MotherBrain mother = _mother is { } known && IsInstanceValid(known)
             ? known
             : throw new InvalidOperationException("The giant Metroid of Mother Brain's fight has not been told whose fight it is.");
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         PixelPosition head = mother.HeadPosition;
 
         if (_pendingCries != 0 && _phase is Phase.HealSamus or Phase.ShieldSamus)
@@ -446,10 +446,10 @@ public partial class MotherBrainBaby : Enemy
             case Phase.HealSamus:
                 PlaceAt(samus.Position + shake + OnSamus);
                 Inventory inventory = samus.Inventory;
-                if (inventory.Amount(Inventory.Energy) >= 81 && Room.Session.EnemyPasses % 8 == 0 && Values.HealSound.Length > 0)
+                if (samus.EnergyNow >= 81 && Room.Session.EnemyPasses % 8 == 0 && Values.HealSound.Length > 0)
                     Room.Session.Sounds.Request(Values.HealSound, channel: "pickups", priority: SoundPriority.Low, from: this);
-                inventory.Add(Inventory.Energy, 1);
-                if (!inventory.IsFull(Inventory.Energy))
+                samus.AddEnergy(1);
+                if (samus.EnergyNow < samus.EnergyCapacity)
                     return false;
                 inventory.Fill(Amounts.ReserveEnergy);
                 _phase = Phase.ShieldSamus;

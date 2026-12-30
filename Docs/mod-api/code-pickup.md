@@ -123,7 +123,15 @@ Tells the room's looks that it was left in the room, by `from`, the enemy it cam
 
 #### `self:collect()`
 
-Gives the pickup to the player now, as something that reaches out for it does.
+Gives the pickup to the room's player now, as something that reaches out for it does.
+
+#### `self:collect_for(who)`
+
+Gives the pickup to `who` now: healing is theirs alone where it is energy, and the shared arsenal's where it is anything else, as something that reaches out for it does.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player who takes it. |
 
 #### `self:take_turn()`
 
@@ -348,7 +356,15 @@ Tells the room's looks that it was left in the room, by `from`, the enemy it cam
 
 #### `collect(self)`
 
-Gives the pickup to the player now, as something that reaches out for it does.
+Gives the pickup to the room's player now, as something that reaches out for it does.
+
+#### `collect_for(self, who)`
+
+Gives the pickup to `who` now: healing is theirs alone where it is energy, and the shared arsenal's where it is anything else, as something that reaches out for it does.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player who takes it. |
 
 #### `take_turn(self)`
 

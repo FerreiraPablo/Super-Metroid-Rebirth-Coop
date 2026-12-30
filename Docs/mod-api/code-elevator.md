@@ -200,6 +200,14 @@ FAST ELEVATORS, as Super Metroid Redux's are (elevator pace).
 
 **Gives** boolean.
 
+#### `self:hold_riders(samus)`
+
+Holds every rider above it: everyone standing on it as the ride set off, or the one player given where the ride has no riders kept.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `samus` | player | The player given. |
+
 #### `self:wait_for_press(journey, samus)`
 
 Its door armed, it starts the ride on a fresh press of its way; without one the door is disarmed.
@@ -288,6 +296,12 @@ Sets it: the timelines its data gives; none until that is read.
 | Given | Written as | What it is |
 | --- | --- | --- |
 | `timelines` | something of the game's own, to keep and to give back | The timelines its data gives; none until that is read. |
+
+#### `self:riders()`
+
+Who is riding it, where a ride has begun: everyone standing on it as it set off, held above it together until it comes to rest. Empty but on a ride.
+
+**Gives** table, a list of player.
 
 #### `self:shown_below_top()`
 
@@ -414,6 +428,14 @@ Whether a step down stopped over `under`, the row of pixels beneath Samus's feet
 FAST ELEVATORS, as Super Metroid Redux's are (elevator pace).
 
 **Gives** boolean.
+
+#### `hold_riders(self, samus)`
+
+Holds every rider above it: everyone standing on it as the ride set off, or the one player given where the ride has no riders kept.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `samus` | player | The player given. |
 
 #### `wait_for_press(self, journey, samus)`
 

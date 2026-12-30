@@ -202,6 +202,20 @@ Plays one update of the object.
 
 Finds what the player has done to the object on this update, as the room's objects are about to take their turns, whether or not they are held still (objects): a touch is found in their movement at once, though what follows from it waits for the object's own turn.
 
+#### `self:meeting_player()`
+
+The player this object is meeting on this update: the one meet player was called with, while it is called and until the next; the room's player where none was given. A kind that answers to whoever touches it asks this, and keeps it where what follows is that player's.
+
+**Gives** player.
+
+#### `self:meet_player_for(player)`
+
+Finds what `player` has done to the object on this update, as meet player does, for that player: the room calls it once for each player in it, in their order, so any of them may touch, use and be taken by what stands here as the room's player may.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `player` | player | The player who has met it. |
+
 #### `self:on_meet_player()`
 
 What this object finds of the player on this update (meet player): nothing, unless a kind says so.
@@ -294,6 +308,20 @@ Sets it: the room it has entered; null before.
 | Given | Written as | What it is |
 | --- | --- | --- |
 | `room_field` | room; may be left out | The room it has entered; null before. |
+
+#### `self:meeting_player_field()`
+
+The player last met, kept between their meeting and this object's turn.
+
+**Gives** player or nil.
+
+#### `self:set_meeting_player_field(meeting_player_field?)`
+
+Sets it: the player last met, kept between their meeting and this object's turn.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `meeting_player_field` | player; may be left out | The player last met, kept between their meeting and this object's turn. |
 
 ### object: what your code may give
 
@@ -422,6 +450,20 @@ Plays one update of the object.
 #### `meet_player(self)`
 
 Finds what the player has done to the object on this update, as the room's objects are about to take their turns, whether or not they are held still (objects): a touch is found in their movement at once, though what follows from it waits for the object's own turn.
+
+#### `meeting_player(self)`
+
+The player this object is meeting on this update: the one meet player was called with, while it is called and until the next; the room's player where none was given. A kind that answers to whoever touches it asks this, and keeps it where what follows is that player's.
+
+**Gives** player.
+
+#### `meet_player_for(self, player)`
+
+Finds what `player` has done to the object on this update, as meet player does, for that player: the room calls it once for each player in it, in their order, so any of them may touch, use and be taken by what stands here as the room's player may.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `player` | player | The player who has met it. |
 
 #### `on_meet_player(self)`
 
