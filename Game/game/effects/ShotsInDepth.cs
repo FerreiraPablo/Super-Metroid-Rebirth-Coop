@@ -452,7 +452,7 @@ public partial class ShotsInDepth : Node2D, Engine.Looks.IDrawnLook
         }
 
         // Each scene covers the display, a unit to a pixel of the game, drawn at the window's size.
-        PixelRect view = room.Session.Shown.RectOf(room.Session.Camera);
+        PixelRect view = room.VisibleDisplay;
         // Every light the effects throw is given at the share every light is (#4673); what is drawn of them stands in
         // for the cartridge's pictures, and shows whatever it.
         float given = room.Session.Light.Given;

@@ -191,7 +191,7 @@ public partial class YappingMaw : Enemy
         // a weapon, and that meeting ends her safety.
         if (PlayerIsSafeFromBeingTaken())
             return;
-        Engine.Actors.Player samus = Room.Player;
+        Engine.Actors.Player samus = TouchingPlayer;
 
         // It can catch her only while its cooldown reads below nothing; having caught her, not again until the strike is over.
         if (_cooldown >= 0 || _hold.Holds || IsDead)
@@ -269,7 +269,7 @@ public partial class YappingMaw : Enemy
                 if (_hold.Holds)
                     HoldSamus();
                 _drawnBack = _drawnBack.Stepped();
-                if (_drawnBack.IsRunning || Room.Player.IsDying)
+                if (_drawnBack.IsRunning || TouchingPlayer.IsDying)
                     break;
                 LetGo();
                 _cooldown = Values.GrabCooldown;
@@ -417,7 +417,13 @@ public partial class YappingMaw : Enemy
     protected virtual void HoldSamus()
     {
         PixelPosition at = PixelPosition.FromWhole(Position.X.Whole, Position.Y.Whole) + _heldAt;
-        Engine.Actors.Player samus = Room.Player;
+        Engine.Actors.Player samus = TouchingPlayer;
+        // One dead waiting to join again is out of play whole: its hold lets go of them, and keeps nothing.
+        if (samus.IsDeadWaiting)
+        {
+            LetGo();
+            return;
+        }
         samus.Position = new PixelPosition(samus.Position.X.WithWhole(at.X.Whole), samus.Position.Y.WithWhole(at.Y.Whole));
 
         // Each placing has a grapple line she has out drop her, which on her next update stands her where she is

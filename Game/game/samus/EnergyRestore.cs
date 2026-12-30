@@ -10,14 +10,15 @@ namespace Game;
 /// </summary>
 public static class EnergyRestore
 {
-    /// <summary>Gives <paramref name="amount"/> of energy to whoever carries <paramref name="inventory"/>.</summary>
-    /// <param name="inventory">What holds both her energy and her reserves' energy, each to its own capacity.</param>
+    /// <summary>Gives <paramref name="amount"/> of energy to <paramref name="who"/>: to their energy first, each to its
+    /// own capacity where they keep one, and what it has no room for to their reserves.</summary>
+    /// <param name="who">The player given to.</param>
     /// <param name="amount">How much is given; what neither has room for is lost.</param>
-    public static void Give(Inventory inventory, int amount)
+    public static void Give(Player who, int amount)
     {
-        ArgumentNullException.ThrowIfNull(inventory);
-        int taken = inventory.Add(Inventory.Energy, amount);
+        ArgumentNullException.ThrowIfNull(who);
+        int taken = who.AddEnergy(amount);
         if (taken < amount)
-            inventory.Add(Amounts.ReserveEnergy, amount - taken);
+            who.Inventory.Add(Amounts.ReserveEnergy, amount - taken);
     }
 }

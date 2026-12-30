@@ -351,6 +351,26 @@ Sets it: how many updates after it has finished it takes no one: until it has co
 | --- | --- | --- |
 | `rest_updates` | whole number | How many updates after it has finished it takes no one: until it has come back to rest. |
 
+#### `self:used_this_visit(player)`
+
+Whether `player` has used or refused this station since the room was set up.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `player` | player | The player asked about. |
+
+**Gives** boolean: whether they have.
+
+#### `self:to_step_out(player)`
+
+Whether `player` is still to step out of this station before it takes them again.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `player` | player | The player asked about. |
+
+**Gives** boolean: whether they are.
+
 #### `self:work_done()`
 
 How much of its work it has done, from 0 to 1; none while it is not working.
@@ -436,6 +456,12 @@ Which side of the station the player has run against, or null when they have not
 | `player` | player | Who may have run into it, their move of this update made. |
 
 **Gives** one of "left", "right" or nil: the side; none when they have not.
+
+#### `self:candidate_player()`
+
+The first living player coming to this station now, in their order: one standing in it, or one run against it, as it is used; null where none is, and the room's player addressed by this station's other paths.
+
+**Gives** player or nil: the player coming to it, or null.
 
 #### `self:beside(player)`
 
@@ -601,33 +627,17 @@ Sets it: whether its question has been asked for and not yet answered.
 | --- | --- | --- |
 | `asking` | boolean | Whether its question has been asked for and not yet answered. |
 
-#### `self:used_this_visit()`
+#### `self:used_this_visit_by()`
 
-Whether one stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes no one until the room is entered anew.
+Whether each player stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes that player no more until the room is entered anew; another player is taken all the same.
 
-**Gives** boolean.
+**Gives** something of the game's own, to keep and to give back.
 
-#### `self:set_used_this_visit(used_this_visit)`
+#### `self:to_step_out_by()`
 
-Sets it: whether one stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes no one until the room is entered anew.
+Whether each player left a save made unasked and is still to step out of the station before it takes them again.
 
-| Given | Written as | What it is |
-| --- | --- | --- |
-| `used_this_visit` | boolean | Whether one stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes no one until the room is entered anew. |
-
-#### `self:to_step_out()`
-
-Whether the player left a save made unasked and is still to step out of the station before it takes them again.
-
-**Gives** boolean.
-
-#### `self:set_to_step_out(to_step_out)`
-
-Sets it: whether the player left a save made unasked and is still to step out of the station before it takes them again.
-
-| Given | Written as | What it is |
-| --- | --- | --- |
-| `to_step_out` | boolean | Whether the player left a save made unasked and is still to step out of the station before it takes them again. |
+**Gives** something of the game's own, to keep and to give back.
 
 #### `self:prelude()`
 
@@ -657,19 +667,11 @@ Sets it: the effect its work leaves, kept from the update it took the player on 
 | --- | --- | --- |
 | `effect` | text | The effect its work leaves, kept from the update it took the player on through its prelude. |
 
-#### `self:stood_in_last_update()`
+#### `self:stood_in_by()`
 
-Whether one who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then.
+Whether each player who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then.
 
-**Gives** boolean.
-
-#### `self:set_stood_in_last_update(stood_in_last_update)`
-
-Sets it: whether one who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then.
-
-| Given | Written as | What it is |
-| --- | --- | --- |
-| `stood_in_last_update` | boolean | Whether one who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then. |
+**Gives** something of the game's own, to keep and to give back.
 
 #### `self:held_at()`
 
@@ -768,6 +770,48 @@ Sets it: whether its first update in the room is still to come: what it showed a
 | Given | Written as | What it is |
 | --- | --- | --- |
 | `before_first_update` | boolean | Whether its first update in the room is still to come: what it showed as the room was set up stands through that one. |
+
+#### `self:user()`
+
+The player this station has taken hold of and is working for, where it has one: kept from their taking until it lets them go, across its question and its pause. Null while it takes no one.
+
+**Gives** player or nil.
+
+#### `self:set_user(user?)`
+
+Sets it: the player this station has taken hold of and is working for, where it has one: kept from their taking until it lets them go, across its question and its pause. Null while it takes no one.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `user` | player; may be left out | The player this station has taken hold of and is working for, where it has one: kept from their taking until it lets them go, across its question and its pause. Null while it takes no one. |
+
+#### `self:next_user()`
+
+The player this station is about to take hold of, where one is coming to it: kept from their coming until its question is answered, which may be updates later and in another mode.
+
+**Gives** player or nil.
+
+#### `self:set_next_user(next_user?)`
+
+Sets it: the player this station is about to take hold of, where one is coming to it: kept from their coming until its question is answered, which may be updates later and in another mode.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `next_user` | player; may be left out | The player this station is about to take hold of, where one is coming to it: kept from their coming until its question is answered, which may be updates later and in another mode. |
+
+#### `self:held_by()`
+
+The player held at the station as they ran against it, kept from their meeting until its turn.
+
+**Gives** player or nil.
+
+#### `self:set_held_by(held_by?)`
+
+Sets it: the player held at the station as they ran against it, kept from their meeting until its turn.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `held_by` | player; may be left out | The player held at the station as they ran against it, kept from their meeting until its turn. |
 
 ### station: what your code may give
 
@@ -915,6 +959,26 @@ How many updates after it has finished it takes no one: until it has come back t
 
 **Gives** whole number.
 
+#### `used_this_visit(self, player)`
+
+Whether `player` has used or refused this station since the room was set up.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `player` | player | The player asked about. |
+
+**Gives** boolean: whether they have.
+
+#### `to_step_out(self, player)`
+
+Whether `player` is still to step out of this station before it takes them again.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `player` | player | The player asked about. |
+
+**Gives** boolean: whether they are.
+
 #### `work_done(self)`
 
 How much of its work it has done, from 0 to 1; none while it is not working.
@@ -1000,6 +1064,12 @@ Which side of the station the player has run against, or null when they have not
 | `player` | player | Who may have run into it, their move of this update made. |
 
 **Gives** one of "left", "right" or nil: the side; none when they have not.
+
+#### `candidate_player(self)`
+
+The first living player coming to this station now, in their order: one standing in it, or one run against it, as it is used; null where none is, and the room's player addressed by this station's other paths.
+
+**Gives** player or nil: the player coming to it, or null.
 
 #### `beside(self, player)`
 

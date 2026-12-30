@@ -63,5 +63,6 @@ public static class PlayInputs
                 .Select(action => new SchemeInput(action.Name, action.Name, [])),
             .. new[] { (Actions.MenuPageLeft, Controls.L), (Actions.MenuPageRight, Controls.R), (Actions.MenuOther, Controls.Select), (Actions.MenuThird, Controls.X), (Actions.MenuFourth, Controls.Y) }
                 .Select(menu => new SchemeInput(menu.Item1.Name, menu.Item1.Name, Actions.StandardBindings[menu.Item2], Fixed: true)),
+            new SchemeInput(Actions.CoopWarp.Name, Actions.CoopWarp.Name, ["axis:4+", "axis:5+"], Fixed: true),
         ]);
 }

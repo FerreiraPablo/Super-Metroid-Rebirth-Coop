@@ -862,7 +862,7 @@ public partial class Crocomire : Boss, ILatchable
     /// </summary>
     protected virtual void BlockSamus()
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         int halfWidth = (Body?.Size.X ?? 0) / 2;
         int edge = Position.X.Whole - halfWidth - samus.BodyRect.Width / 2;
         if (edge >= samus.Position.X.Whole)

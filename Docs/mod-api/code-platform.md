@@ -154,9 +154,15 @@ Sets it: what it is doing.
 | --- | --- | --- |
 | `does` | one of "waiting", "going", "at_far_end", "returning", "resting_at_home" | What it is doing. |
 
+#### `self:riders_on()`
+
+The players standing on it, in their order.
+
+**Gives** table, a list of player: the players standing on it.
+
 #### `self:is_ridden()`
 
-Whether the player stands on it.
+Whether a player stands on it.
 
 **Gives** boolean.
 
@@ -240,6 +246,20 @@ Sets it: the updates left of its rest at an end of its line.
 | --- | --- | --- |
 | `wait` | whole number of updates left | The updates left of its rest at an end of its line. |
 
+#### `self:stand_delay()`
+
+Accessibility delay counter while a player stands on a falling StoodOn platform.
+
+**Gives** whole number.
+
+#### `self:set_stand_delay(stand_delay)`
+
+Sets it: accessibility delay counter while a player stands on a falling StoodOn platform.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `stand_delay` | whole number | Accessibility delay counter while a player stands on a falling StoodOn platform. |
+
 #### `self:stays()`
 
 Whether its rest is one it stays in, going no further.
@@ -316,9 +336,15 @@ What it is doing.
 
 **Gives** one of "waiting", "going", "at_far_end", "returning", "resting_at_home".
 
+#### `riders_on(self)`
+
+The players standing on it, in their order.
+
+**Gives** table, a list of player: the players standing on it.
+
 #### `is_ridden(self)`
 
-Whether the player stands on it.
+Whether a player stands on it.
 
 **Gives** boolean.
 

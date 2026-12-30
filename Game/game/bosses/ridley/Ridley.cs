@@ -577,7 +577,7 @@ public partial class Ridley : Boss
     protected virtual void AimFireball()
     {
         // The cartridge aims from whole pixels to whole pixels.
-        PixelPosition samus = Room.Player.Position, muzzle = Muzzle;
+        PixelPosition samus = TargetPlayer.Position, muzzle = Muzzle;
         int angle = Turns.Wrap(CartridgeAngles.AimAngle(samus.X.Whole - muzzle.X.Whole, samus.Y.Whole - muzzle.Y.Whole) + Turns.PerTurn / 4);
         if (Facing == Facing.Left)
             angle = angle is < 64 or >= 235 ? 235 : Math.Max(angle, 176);
@@ -842,7 +842,7 @@ public partial class Ridley : Boss
         if (Tail.Action != RidleyTail.Doing.Neutral)
             return;
         Tail.SetLimits(Facing == Facing.Right && !IsTurning);
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         if (Tail.IsAllMoving)
         {
             bool idle = Tail.LeftwardTarget is null && Tail.RightwardTarget is null;
@@ -908,7 +908,7 @@ public partial class Ridley : Boss
         // Its tail flashes with its body.
         if (Visual is { } shown)
             Tail.Chain.Tint(shown.Modulate);
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         if (CarriesSamus || samus.IsInvincible || IsIntangible || !IsInMotion)
             return;
         PixelRect body = samus.BodyRect;

@@ -17,6 +17,14 @@ public sealed class SamusSchemes : InstalledSchemes
     /// <summary>What every scheme goes by, what Samus is armed with among it (#5684); null until a session first asks for a scheme.</summary>
     private SharedControls? _shared;
 
+    /// <summary>What a joined player's schemes go by, by her: each joined Samus has her own, with her own armament and
+    /// held-together and toggled run, over the same buttons and configuration as the first player's. None until a
+    /// joined player is first asked for.</summary>
+    private readonly Dictionary<Samus, SharedControls> _sharedByPlayer = [];
+
+    /// <summary>The schemes of joined players, by her and the style's name: kept from their first asking on.</summary>
+    private readonly Dictionary<(Samus Who, string Style), SamusScheme> _schemesByPlayer = [];
+
     /// <summary>The game's own CLASSIC for a touch screen; null until it is first gone by.</summary>
     private ClassicTouchScheme? _classicTouch;
 
@@ -53,6 +61,53 @@ public sealed class SamusSchemes : InstalledSchemes
     }
 
     /// <summary>
+    /// The scheme <paramref name="player"/> is played by in co-operative play: their own, settling their own inputs
+    /// against their own situation and armed with their own selection, over the same buttons as the first player's.
+    /// The first player's is <see cref="Play"/> exactly. A mod's style is the first player's alone where players are
+    /// joined together: a joined player goes by their own CLASSIC there, the cartridge's.
+    /// </summary>
+    /// <param name="session">The game the player plays in.</param>
+    /// <param name="player">The player to be played.</param>
+    public SamusScheme PlayFor(GameSession session, Engine.Actors.Player player)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(player);
+        if (player is not Samus samus || ReferenceEquals(player, session.Player))
+            return Play(session);
+
+        SharedControls shared = SharedFor(session, samus);
+        string chosen = CartridgePlay.Holds(session) ? ClassicScheme.Called : Chosen(session, SchemeFor.Physical);
+        string style = chosen is ModernScheme.Called or CustomScheme.Called ? chosen : ClassicScheme.Called;
+        if (_schemesByPlayer.TryGetValue((samus, style), out SamusScheme? kept))
+            return kept;
+        SamusScheme made = style switch
+        {
+            ModernScheme.Called => new ModernScheme(shared),
+            CustomScheme.Called => new CustomScheme(shared, () => Declared(session)),
+            _ => new ClassicScheme(shared, session.Options),
+        };
+        _schemesByPlayer[(samus, style)] = made;
+        return made;
+    }
+
+    /// <summary>What a joined player's schemes go by: her own armament, held-together and toggled run, over the
+    /// session's configuration and buttons. It goes by her each time it is asked for, as the first player's does.</summary>
+    /// <param name="session">The game, for the player's configuration and their buttons.</param>
+    /// <param name="samus">The joined Samus it goes by.</param>
+    private SharedControls SharedFor(GameSession session, Samus samus)
+    {
+        if (!_sharedByPlayer.TryGetValue(samus, out SharedControls? shared))
+        {
+            shared = new SharedControls(session.Configuration, session.Schemes.Mapping, () => Rules(session));
+            _sharedByPlayer[samus] = shared;
+        }
+
+        if (session.RoomInPlay is not null && shared.Armed.Follow(samus))
+            shared.Held.LetGo();
+        return shared;
+    }
+
+    /// <summary>
     /// What every scheme goes by: the player's configuration and buttons, what Samus is armed with, what is held together, and the
     /// rules of the controls the mods that are on give. There is one for the session, and no scheme's own. It goes by the Samus in the
     /// room in play, found each time it is asked for: a new one is armed with nothing, and nothing is held together yet.
@@ -70,6 +125,17 @@ public sealed class SamusSchemes : InstalledSchemes
     /// <summary>What Samus is armed with: what the HUD shows, and what a scene or a demo begins with.</summary>
     /// <param name="session">The game.</param>
     public Armament Armed(GameSession session) => Shared(session).Armed;
+
+    /// <summary>What <paramref name="samus"/> is armed with: the first player's <see cref="Armed"/> or a joined
+    /// player's own independent weapon selection over the shared inventory.</summary>
+    /// <param name="session">The game.</param>
+    /// <param name="samus">The player whose armed selection is asked.</param>
+    public Armament ArmedFor(GameSession session, Samus samus)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(samus);
+        return ReferenceEquals(samus, session.Player) ? Shared(session).Armed : SharedFor(session, samus).Armed;
+    }
 
     /// <summary>What the player holds together, which something that clings to Samus counts her struggles by.</summary>
     /// <param name="session">The game.</param>

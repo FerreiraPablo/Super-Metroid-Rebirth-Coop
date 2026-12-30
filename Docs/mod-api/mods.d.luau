@@ -990,9 +990,9 @@ export type Enemy = {
     --   part: The part's name.
     --   step: The step of its timeline to show.
     show_part_on: (self: Enemy, visual: any, part: string, step: any) -> (),
-    -- How far right of it the player is, in whole pixels; less than nothing for left.
+    -- How far right of it the player it answers to is, in whole pixels; less than nothing for left.
     player_across: (self: Enemy) -> number,
-    -- How far below it the player is, in whole pixels; less than nothing for above.
+    -- How far below it the player it answers to is, in whole pixels; less than nothing for above.
     player_down: (self: Enemy) -> number,
     -- Whether the player is less than `reach` pixels from it across, to either side.
     --   reach: How near, in pixels; one exactly so far off is not within.
@@ -1173,7 +1173,9 @@ export type Enemy = {
     -- Sets it: what shows it, if its scene gives it a visual.
     --   visual: What shows it, if its scene gives it a visual.
     set_visual: (self: Enemy, visual: any?) -> (),
-    -- Where the player is: what most enemies aim at and move toward.
+    -- The player this enemy answered to at this update's opening, kept all update: the living player nearest it then in its room (nearest alive player to), in their order where two were as near; the room's player where none lived. One only in a one-player game, and kept whole an update so its aim, facing and moving in one turn are of one player even as players cross.
+    target_player: (self: Enemy) -> Player,
+    -- Where the player it answers to is: what most enemies aim at and move toward.
     target: (self: Enemy) -> (number, number),
     -- Whether its place is inside the room's turn window now: the view widened as the game's definition says, and to either side by its own half-width, whatever else has it take turns (being always active, being frozen).
     is_within_turn_reach: (self: Enemy) -> boolean,
@@ -1522,6 +1524,11 @@ export type Enemy = {
     --   offset_x: How far to move them, in pixels across and down. Across.
     --   offset_y: How far to move them, in pixels across and down. Down.
     shift_player: (self: Enemy, offset_x: number, offset_y: number) -> (),
+    -- Gives `who` `offset` to move by, as shift player does for the room's player.
+    --   who: The player to move.
+    --   offset_x: How far to move them, in pixels across and down. Across.
+    --   offset_y: How far to move them, in pixels across and down. Down.
+    shift_player_for: (self: Enemy, who: Player, offset_x: number, offset_y: number) -> (),
     -- Puts its node where it is, so that it is drawn there.
     show_position: (self: Enemy) -> (),
     -- Shakes the enemy where it is shown: for the next `shows` updates it is shown a pixel to the right or to the left by turns, by its own count of turns. Only what is seen moves: it is met where it is.
@@ -1567,7 +1574,9 @@ export type Enemy = {
     let_go_of_frozen_body: (self: Enemy) -> (),
     -- Ends the enemy's status.
     end_status: (self: Enemy) -> (),
-    -- Lets the enemy touch the player if a part of it overlaps the player's body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens.
+    -- The player this enemy's touch is on now, for what a touch does to who it touches: that player, drained, seized and struck, not the room's player where another's touch it is.
+    touching_player: (self: Enemy) -> Player,
+    -- Lets the enemy touch a player if a part of it overlaps their body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens. Each living player is asked in their order; the first touched is the one touched.
     touch_player: (self: Enemy) -> (),
     -- The collider that is the enemy's own size: the one it moves through the room by, whatever shape its pose gives what can be hit of it; failing one, as for an enemy that never meets terrain, the solid it stands in the way by; failing that, its first hurtbox; failing any, its first hitbox. Null where it has none of the four.
     own_size: (self: Enemy) -> string?,
@@ -1580,6 +1589,10 @@ export type Enemy = {
     -- The part of the enemy that overlaps the player's body, if one does: a hitbox, or failing any hitboxes a hurtbox.
     --   Gives: The part; none while they do not touch.
     part_touching_player: (self: Enemy) -> string?,
+    -- The part of the enemy that overlaps `who`'s body, if one does: a hitbox, or failing any hitboxes a hurtbox.
+    --   who: The player asked about.
+    --   Gives: The part; none while they do not touch.
+    part_touching_player_for: (self: Enemy, who: Player) -> string?,
     -- The first of its enabled colliders of `role` that overlaps `player`; whether it has any enabled.
     --   role: The part colliders play that are tried.
     --   player_left: The player's body, in room pixels.
@@ -1600,6 +1613,11 @@ export type Enemy = {
     --   damage: The energy it takes before the player's suits lessen it, a whole number from 0 up.
     --   Gives: Whether it hurt the player: false where they were safe from hits, or struck the enemy instead.
     strike_player: (self: Enemy, damage: number) -> boolean,
+    -- Strikes `who` with the enemy's body for `damage`, as its touch does.
+    --   who: The player struck.
+    --   damage: The energy it takes before their suits lessen it, a whole number from 0 up.
+    --   Gives: Whether it hurt them.
+    strike_player_for: (self: Enemy, who: Player, damage: number) -> boolean,
     -- Called when the enemy's touch has hurt the player.
     on_touched_player: (self: Enemy) -> (),
     -- The enemy's body collider, which moving needs.
@@ -1706,6 +1724,16 @@ export type Enemy = {
     -- Sets it: the solid the engine gives an enemy that has no solid of its own, for the one state in which every enemy is solid: frozen, it blocks and carries by the shape its own size then has (own size). It is made as the enemy freezes and taken away as it thaws, so that it is among the enemy's colliders only while the enemy does nothing: a class that goes through all its colliders never meets it. It is not the enemy's solid.
     --   frozen_solid: The solid the engine gives an enemy that has no solid of its own, for the one state in which every enemy is solid: frozen, it blocks and carries by the shape its own size then has (own size). It is made as the enemy freezes and taken away as it thaws, so that it is among the enemy's colliders only while the enemy does nothing: a class that goes through all its colliders never meets it. It is not the enemy's solid.
     set_frozen_solid: (self: Enemy, frozen_solid: string?) -> (),
+    -- The update target player was last settled on.
+    target_stamp: (self: Enemy) -> number,
+    -- Sets it: the update target player was last settled on.
+    --   target_stamp: The update target player was last settled on.
+    set_target_stamp: (self: Enemy, target_stamp: number) -> (),
+    -- The player target player settled on at target stamp.
+    target_cached: (self: Enemy) -> Player,
+    -- Sets it: the player target player settled on at target stamp.
+    --   target_cached: The player target player settled on at target stamp.
+    set_target_cached: (self: Enemy, target_cached: Player) -> (),
     -- What standing says, behind the player until its data is read.
     standing_field: (self: Enemy) -> "rearmost" | "far_behind" | "behind" | "just_behind" | "in_front" | "frontmost" | "hindmost" | "foremost" | "topmost",
     -- Sets it: what standing says, behind the player until its data is read.
@@ -1797,6 +1825,11 @@ export type Enemy = {
     -- Sets it: whether the enemy's solid collider is on when it is not frozen.
     --   solid_when_not_frozen: Whether the enemy's solid collider is on when it is not frozen.
     set_solid_when_not_frozen: (self: Enemy, solid_when_not_frozen: boolean) -> (),
+    -- The player this enemy's touch is on this update: the one whose touch was found (touch player), struck by strike player; the one it answers to where a game strikes without one.
+    touching_player_field: (self: Enemy) -> Player?,
+    -- Sets it: the player this enemy's touch is on this update: the one whose touch was found (touch player), struck by strike player; the one it answers to where a game strikes without one.
+    --   touching_player_field: The player this enemy's touch is on this update: the one whose touch was found (touch player), struck by strike player; the one it answers to where a game strikes without one.
+    set_touching_player_field: (self: Enemy, touching_player_field: Player?) -> (),
     -- Whether it is being given a status by its group now, so that it does not give the status back to the group in its turn.
     taking_group_status: (self: Enemy) -> boolean,
     -- Sets it: whether it is being given a status by its group now, so that it does not give the status back to the group in its turn.
@@ -1935,9 +1968,9 @@ export type EnemyCode = {
     --   part: The part's name.
     --   step: The step of its timeline to show.
     show_part_on: ((self: Enemy, visual: any, part: string, step: any) -> ())?,
-    -- How far right of it the player is, in whole pixels; less than nothing for left.
+    -- How far right of it the player it answers to is, in whole pixels; less than nothing for left.
     player_across: ((self: Enemy) -> number)?,
-    -- How far below it the player is, in whole pixels; less than nothing for above.
+    -- How far below it the player it answers to is, in whole pixels; less than nothing for above.
     player_down: ((self: Enemy) -> number)?,
     -- Whether the player is less than `reach` pixels from it across, to either side.
     --   reach: How near, in pixels; one exactly so far off is not within.
@@ -2050,7 +2083,9 @@ export type EnemyCode = {
     solid: ((self: Enemy) -> string?)?,
     -- What shows it, if its scene gives it a visual.
     visual: ((self: Enemy) -> any?)?,
-    -- Where the player is: what most enemies aim at and move toward.
+    -- The player this enemy answered to at this update's opening, kept all update: the living player nearest it then in its room (nearest alive player to), in their order where two were as near; the room's player where none lived. One only in a one-player game, and kept whole an update so its aim, facing and moving in one turn are of one player even as players cross.
+    target_player: ((self: Enemy) -> Player)?,
+    -- Where the player it answers to is: what most enemies aim at and move toward.
     target: ((self: Enemy) -> (number, number))?,
     -- Whether its place is inside the room's turn window now: the view widened as the game's definition says, and to either side by its own half-width, whatever else has it take turns (being always active, being frozen).
     is_within_turn_reach: ((self: Enemy) -> boolean)?,
@@ -2451,6 +2486,11 @@ export type EnemyCode = {
     --   offset_x: How far to move them, in pixels across and down. Across.
     --   offset_y: How far to move them, in pixels across and down. Down.
     shift_player: ((self: Enemy, offset_x: number, offset_y: number) -> ())?,
+    -- Gives `who` `offset` to move by, as shift player does for the room's player.
+    --   who: The player to move.
+    --   offset_x: How far to move them, in pixels across and down. Across.
+    --   offset_y: How far to move them, in pixels across and down. Down.
+    shift_player_for: ((self: Enemy, who: Player, offset_x: number, offset_y: number) -> ())?,
     -- Puts its node where it is, so that it is drawn there.
     show_position: ((self: Enemy) -> ())?,
     -- Shakes the enemy where it is shown: for the next `shows` updates it is shown a pixel to the right or to the left by turns, by its own count of turns. Only what is seen moves: it is met where it is.
@@ -2496,7 +2536,9 @@ export type EnemyCode = {
     let_go_of_frozen_body: ((self: Enemy) -> ())?,
     -- Ends the enemy's status.
     end_status: ((self: Enemy) -> ())?,
-    -- Lets the enemy touch the player if a part of it overlaps the player's body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens.
+    -- The player this enemy's touch is on now, for what a touch does to who it touches: that player, drained, seized and struck, not the room's player where another's touch it is.
+    touching_player: ((self: Enemy) -> Player)?,
+    -- Lets the enemy touch a player if a part of it overlaps their body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens. Each living player is asked in their order; the first touched is the one touched.
     touch_player: ((self: Enemy) -> ())?,
     -- The collider that is the enemy's own size: the one it moves through the room by, whatever shape its pose gives what can be hit of it; failing one, as for an enemy that never meets terrain, the solid it stands in the way by; failing that, its first hurtbox; failing any, its first hitbox. Null where it has none of the four.
     own_size: ((self: Enemy) -> string?)?,
@@ -2509,6 +2551,10 @@ export type EnemyCode = {
     -- The part of the enemy that overlaps the player's body, if one does: a hitbox, or failing any hitboxes a hurtbox.
     --   Gives: The part; none while they do not touch.
     part_touching_player: ((self: Enemy) -> string?)?,
+    -- The part of the enemy that overlaps `who`'s body, if one does: a hitbox, or failing any hitboxes a hurtbox.
+    --   who: The player asked about.
+    --   Gives: The part; none while they do not touch.
+    part_touching_player_for: ((self: Enemy, who: Player) -> string?)?,
     -- The first of its enabled colliders of `role` that overlaps `player`; whether it has any enabled.
     --   role: The part colliders play that are tried.
     --   player_left: The player's body, in room pixels.
@@ -2529,6 +2575,11 @@ export type EnemyCode = {
     --   damage: The energy it takes before the player's suits lessen it, a whole number from 0 up.
     --   Gives: Whether it hurt the player: false where they were safe from hits, or struck the enemy instead.
     strike_player: ((self: Enemy, damage: number) -> boolean)?,
+    -- Strikes `who` with the enemy's body for `damage`, as its touch does.
+    --   who: The player struck.
+    --   damage: The energy it takes before their suits lessen it, a whole number from 0 up.
+    --   Gives: Whether it hurt them.
+    strike_player_for: ((self: Enemy, who: Player, damage: number) -> boolean)?,
     -- Called when the enemy's touch has hurt the player.
     on_touched_player: ((self: Enemy) -> ())?,
     -- The enemy's body collider, which moving needs.
@@ -2580,8 +2631,11 @@ export type Pickup = {
     --   room: The room it was left in, whose looks are told.
     --   from: The enemy it came from; null for a drop of anything else.
     tell_made: (self: Pickup, room: Room, from: SeenEnemy?) -> (),
-    -- Gives the pickup to the player now, as something that reaches out for it does.
+    -- Gives the pickup to the room's player now, as something that reaches out for it does.
     collect: (self: Pickup) -> (),
+    -- Gives the pickup to `who` now: healing is theirs alone where it is energy, and the shared arsenal's where it is anything else, as something that reaches out for it does.
+    --   who: The player who takes it.
+    collect_for: (self: Pickup, who: Player) -> (),
     -- Plays one update: the pickup ages first, and is gone on the update its time ends, touched or not; otherwise it is collected if the player touches it.
     take_turn: (self: Pickup) -> (),
     -- The middle of what of the room it takes up, where a look is told it was taken or ran out.
@@ -2667,8 +2721,11 @@ export type PickupCode = {
     --   room: The room it was left in, whose looks are told.
     --   from: The enemy it came from; null for a drop of anything else.
     tell_made: ((self: Pickup, room: Room, from: SeenEnemy?) -> ())?,
-    -- Gives the pickup to the player now, as something that reaches out for it does.
+    -- Gives the pickup to the room's player now, as something that reaches out for it does.
     collect: ((self: Pickup) -> ())?,
+    -- Gives the pickup to `who` now: healing is theirs alone where it is energy, and the shared arsenal's where it is anything else, as something that reaches out for it does.
+    --   who: The player who takes it.
+    collect_for: ((self: Pickup, who: Player) -> ())?,
     -- Plays one update: the pickup ages first, and is gone on the update its time ends, touched or not; otherwise it is collected if the player touches it.
     take_turn: ((self: Pickup) -> ())?,
     -- The middle of what of the room it takes up, where a look is told it was taken or ran out.
@@ -2940,8 +2997,44 @@ export type Player = {
     set_form: (self: Player, form: string) -> (),
     -- How far the body reaches above and below its middle right now, in pixels.
     half_height: (self: Player) -> number,
-    -- What the player carries.
+    -- What the player carries. In co-operative play every player carries the same one (share inventory with): equipment, capacities and ammunition are one arsenal, while energy is each player's own (energy now).
     inventory: (self: Player) -> any,
+    -- Shares another player's inventory, so that what either collects, spends or expands is both of theirs. Energy is not shared with it: a player who shares gives their energy its own count first (track own energy).
+    --   shared: The inventory to carry henceforth.
+    share_inventory_with: (self: Player, shared: any) -> (),
+    -- Whether this player keeps their energy apart from the inventory every player shares.
+    has_own_energy: (self: Player) -> boolean,
+    -- How much energy this player has now: their own count where they keep one, else the inventory's.
+    energy_now: (self: Player) -> number,
+    -- The most energy this player can hold, which co-operative players hold in common with their arsenal.
+    energy_capacity: (self: Player) -> number,
+    -- Gives this player an energy count of their own, holding what they have now. Where they can hold nothing yet, as before their first room has given them a capacity, it is deferred: kept untracked until a capacity gives them an amount to hold.
+    track_own_energy: (self: Player) -> (),
+    -- Gives this player an energy count of their own, holding `energy`; deferred as track own energy where they can hold nothing yet.
+    --   energy: How much energy, held no more than they can hold and no less than nothing.
+    set_own_energy: (self: Player, energy: number) -> (),
+    -- Puts this player's energy at `energy`, in their own count where they keep one.
+    --   energy: How much energy.
+    set_energy_now: (self: Player, energy: number) -> (),
+    -- Adds energy to this player, up to what they can hold.
+    --   quantity: How much is offered, 0 or more.
+    --   Gives: How much was added.
+    add_energy: (self: Player, quantity: number) -> number,
+    -- Fills this player's energy to what they can hold.
+    fill_energy: (self: Player) -> (),
+    -- Takes `quantity` of this player's energy, stopping at nothing left.
+    --   quantity: How much is taken, 0 or more.
+    lose_energy: (self: Player, quantity: number) -> (),
+    -- Whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player).
+    is_dead_waiting: (self: Player) -> boolean,
+    -- Sets it: whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player).
+    --   is_dead_waiting: Whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player).
+    set_is_dead_waiting: (self: Player, is_dead_waiting: boolean) -> (),
+    -- How many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays.
+    dead_waiting_for: (self: Player) -> number,
+    -- Sets it: how many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays.
+    --   dead_waiting_for: How many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays.
+    set_dead_waiting_for: (self: Player, dead_waiting_for: number) -> (),
     -- The player's weapons.
     weapons: (self: Player) -> any,
     -- What counts the shots out of each pool the player's weapons share: plainly a count (shot pools). A game whose count goes another way gives its own. Asked once, as the weapons are first wanted.
@@ -3934,6 +4027,16 @@ export type Player = {
     --   across: The speed across and the steering a landing brought to rest on this update; none when the player's move landed them nowhere.
     --   steering: The speed across and the steering a landing brought to rest on this update; none when the player's move landed them nowhere.
     set_rested_by_landing: (self: Player, across: number?, steering: "steered" | "unsteered" | "reversing"?) -> (),
+    -- What the player carries.
+    inventory_field: (self: Player) -> any,
+    -- Sets it: what the player carries.
+    --   inventory_field: What the player carries.
+    set_inventory_field: (self: Player, inventory_field: any) -> (),
+    -- This player's own energy count, where they keep one apart from their inventory's; null while they do not.
+    own_energy: (self: Player) -> number?,
+    -- Sets it: this player's own energy count, where they keep one apart from their inventory's; null while they do not.
+    --   own_energy: This player's own energy count, where they keep one apart from their inventory's; null while they do not.
+    set_own_energy: (self: Player, own_energy: number?) -> (),
     -- The player's weapons, once they are first asked for.
     weapons_field: (self: Player) -> any?,
     -- Sets it: the player's weapons, once they are first asked for.
@@ -4509,8 +4612,38 @@ export type PlayerCode = {
     form: ((self: Player) -> string)?,
     -- How far the body reaches above and below its middle right now, in pixels.
     half_height: ((self: Player) -> number)?,
-    -- What the player carries.
+    -- What the player carries. In co-operative play every player carries the same one (share inventory with): equipment, capacities and ammunition are one arsenal, while energy is each player's own (energy now).
     inventory: ((self: Player) -> any)?,
+    -- Shares another player's inventory, so that what either collects, spends or expands is both of theirs. Energy is not shared with it: a player who shares gives their energy its own count first (track own energy).
+    --   shared: The inventory to carry henceforth.
+    share_inventory_with: ((self: Player, shared: any) -> ())?,
+    -- Whether this player keeps their energy apart from the inventory every player shares.
+    has_own_energy: ((self: Player) -> boolean)?,
+    -- How much energy this player has now: their own count where they keep one, else the inventory's.
+    energy_now: ((self: Player) -> number)?,
+    -- The most energy this player can hold, which co-operative players hold in common with their arsenal.
+    energy_capacity: ((self: Player) -> number)?,
+    -- Gives this player an energy count of their own, holding what they have now. Where they can hold nothing yet, as before their first room has given them a capacity, it is deferred: kept untracked until a capacity gives them an amount to hold.
+    track_own_energy: ((self: Player) -> ())?,
+    -- Gives this player an energy count of their own, holding `energy`; deferred as track own energy where they can hold nothing yet.
+    --   energy: How much energy, held no more than they can hold and no less than nothing.
+    set_own_energy: ((self: Player, energy: number) -> ())?,
+    -- Puts this player's energy at `energy`, in their own count where they keep one.
+    --   energy: How much energy.
+    set_energy_now: ((self: Player, energy: number) -> ())?,
+    -- Adds energy to this player, up to what they can hold.
+    --   quantity: How much is offered, 0 or more.
+    --   Gives: How much was added.
+    add_energy: ((self: Player, quantity: number) -> number)?,
+    -- Fills this player's energy to what they can hold.
+    fill_energy: ((self: Player) -> ())?,
+    -- Takes `quantity` of this player's energy, stopping at nothing left.
+    --   quantity: How much is taken, 0 or more.
+    lose_energy: ((self: Player, quantity: number) -> ())?,
+    -- Whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player).
+    is_dead_waiting: ((self: Player) -> boolean)?,
+    -- How many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays.
+    dead_waiting_for: ((self: Player) -> number)?,
     -- The player's weapons.
     weapons: ((self: Player) -> any)?,
     -- What counts the shots out of each pool the player's weapons share: plainly a count (shot pools). A game whose count goes another way gives its own. Asked once, as the weapons are first wanted.
@@ -7576,6 +7709,11 @@ export type Object = {
     take_turn: (self: Object) -> (),
     -- Finds what the player has done to the object on this update, as the room's objects are about to take their turns, whether or not they are held still (objects): a touch is found in their movement at once, though what follows from it waits for the object's own turn.
     meet_player: (self: Object) -> (),
+    -- The player this object is meeting on this update: the one meet player was called with, while it is called and until the next; the room's player where none was given. A kind that answers to whoever touches it asks this, and keeps it where what follows is that player's.
+    meeting_player: (self: Object) -> Player,
+    -- Finds what `player` has done to the object on this update, as meet player does, for that player: the room calls it once for each player in it, in their order, so any of them may touch, use and be taken by what stands here as the room's player may.
+    --   player: The player who has met it.
+    meet_player_for: (self: Object, player: Player) -> (),
     -- What this object finds of the player on this update (meet player): nothing, unless a kind says so.
     on_meet_player: (self: Object) -> (),
     -- This object's own behaviour for one update.
@@ -7615,6 +7753,11 @@ export type Object = {
     -- Sets it: the room it has entered; null before.
     --   room_field: The room it has entered; null before.
     set_room_field: (self: Object, room_field: Room?) -> (),
+    -- The player last met, kept between their meeting and this object's turn.
+    meeting_player_field: (self: Object) -> Player?,
+    -- Sets it: the player last met, kept between their meeting and this object's turn.
+    --   meeting_player_field: The player last met, kept between their meeting and this object's turn.
+    set_meeting_player_field: (self: Object, meeting_player_field: Player?) -> (),
     [string]: any,
 }
 
@@ -7666,6 +7809,11 @@ export type ObjectCode = {
     take_turn: ((self: Object) -> ())?,
     -- Finds what the player has done to the object on this update, as the room's objects are about to take their turns, whether or not they are held still (objects): a touch is found in their movement at once, though what follows from it waits for the object's own turn.
     meet_player: ((self: Object) -> ())?,
+    -- The player this object is meeting on this update: the one meet player was called with, while it is called and until the next; the room's player where none was given. A kind that answers to whoever touches it asks this, and keeps it where what follows is that player's.
+    meeting_player: ((self: Object) -> Player)?,
+    -- Finds what `player` has done to the object on this update, as meet player does, for that player: the room calls it once for each player in it, in their order, so any of them may touch, use and be taken by what stands here as the room's player may.
+    --   player: The player who has met it.
+    meet_player_for: ((self: Object, player: Player) -> ())?,
     -- What this object finds of the player on this update (meet player): nothing, unless a kind says so.
     on_meet_player: ((self: Object) -> ())?,
     -- This object's own behaviour for one update.
@@ -8078,6 +8226,16 @@ export type Samus = Player & {
     speedkeep: (self: Samus) -> boolean,
     -- VARIA's infinite Space Jump: no window of falling speed for the Space Jump. Off by default.
     infinite_space_jump: (self: Samus) -> boolean,
+    -- Accessibility: touching a wall while spin jumping sticks to it so jumping launches a spin jump to the opposite wall. Off by default.
+    easy_wall_jump: (self: Samus) -> boolean,
+    -- Accessibility: firing the grapple beam snaps toward the nearest grapple block within a forgiving cone. Off by default.
+    grapple_auto_aim: (self: Samus) -> boolean,
+    -- Accessibility: holding the grapple button automatically latches onto the first grapple block that enters range. Off by default.
+    grapple_hold_catch: (self: Samus) -> boolean,
+    -- Accessibility: highlights the nearest grapple block in range with a pulsing reticle. Off by default.
+    grapple_target_indicator: (self: Samus) -> boolean,
+    -- Accessibility: keeps temporary/disappearing grapple blocks solid so they never crumble away. Off by default.
+    permanent_grapple_blocks: (self: Samus) -> boolean,
     -- Turning in the air with down held: falling aiming straight down, or with the arm out, down held with the way behind turns Samus, where the cartridge's falls on the way she faces. On by default.
     turn_aiming_down: (self: Samus) -> boolean,
     -- How many updates the cartridge's drained collapse, begun on its third picture as she is let fall, takes to bring her fall, facing left and facing right: what something else carrying her meanwhile has to end in for her to be taken back from it, and how long one let fall on her knees is held still (let fall drained).
@@ -9102,6 +9260,16 @@ export type SamusCode = PlayerCode & {
     speedkeep: ((self: Samus) -> boolean)?,
     -- VARIA's infinite Space Jump: no window of falling speed for the Space Jump. Off by default.
     infinite_space_jump: ((self: Samus) -> boolean)?,
+    -- Accessibility: touching a wall while spin jumping sticks to it so jumping launches a spin jump to the opposite wall. Off by default.
+    easy_wall_jump: ((self: Samus) -> boolean)?,
+    -- Accessibility: firing the grapple beam snaps toward the nearest grapple block within a forgiving cone. Off by default.
+    grapple_auto_aim: ((self: Samus) -> boolean)?,
+    -- Accessibility: holding the grapple button automatically latches onto the first grapple block that enters range. Off by default.
+    grapple_hold_catch: ((self: Samus) -> boolean)?,
+    -- Accessibility: highlights the nearest grapple block in range with a pulsing reticle. Off by default.
+    grapple_target_indicator: ((self: Samus) -> boolean)?,
+    -- Accessibility: keeps temporary/disappearing grapple blocks solid so they never crumble away. Off by default.
+    permanent_grapple_blocks: ((self: Samus) -> boolean)?,
     -- Turning in the air with down held: falling aiming straight down, or with the arm out, down held with the way behind turns Samus, where the cartridge's falls on the way she faces. On by default.
     turn_aiming_down: ((self: Samus) -> boolean)?,
     -- How many updates the cartridge's drained collapse, begun on its third picture as she is let fall, takes to bring her fall, facing left and facing right: what something else carrying her meanwhile has to end in for her to be taken back from it, and how long one let fall on her knees is held still (let fall drained).
@@ -11234,6 +11402,8 @@ export type Carrier = Object & {
     --   x: The end of its line it began at, and the end it is on its way to. Across.
     --   y: The end of its line it began at, and the end it is on its way to. Down.
     set_goal: (self: Carrier, x: number, y: number) -> (),
+    -- Who is riding it, where it is carrying: everyone taken with the player who set it off, held at its hold place together and let go together at the far end.
+    riders: (self: Carrier) -> {Player},
     [string]: any,
 }
 
@@ -11450,7 +11620,7 @@ export type HiddenArea = Object & {
     --   width: Where the room's own tiles it covers with lie, whole tiles in the room's own pixels: those tiles, as they are shown, laid again and again across what it hides from the room's corner, so it is covered with the rock about it, its pattern of tiles kept, under the fog laid over the room as the tiles about it are. None to cover with cover.
     --   height: Where the room's own tiles it covers with lie, whole tiles in the room's own pixels: those tiles, as they are shown, laid again and again across what it hides from the room's corner, so it is covered with the rock about it, its pattern of tiles kept, under the fog laid over the room as the tiles about it are. None to cover with cover.
     set_cover_from: (self: HiddenArea, left: number, top: number, width: number, height: number) -> (),
-    -- Whether the player's middle is within one of the places that reveal it.
+    -- Whether any living player's middle is within one of the places that reveal it.
     --   Gives: True while it is.
     player_is_in_a_reveal: (self: HiddenArea) -> boolean,
     -- Covers what it hides with the room's tiles in cover from, each tile of it the one that lies as far into that rectangle, counted again and again from the room's corner.
@@ -11482,7 +11652,7 @@ export type HiddenAreaCode = ObjectCode & {
     cover_part: ((self: HiddenArea) -> (number, number, number, number))?,
     -- Where the room's own tiles it covers with lie, whole tiles in the room's own pixels: those tiles, as they are shown, laid again and again across what it hides from the room's corner, so it is covered with the rock about it, its pattern of tiles kept, under the fog laid over the room as the tiles about it are. None to cover with cover.
     cover_from: ((self: HiddenArea) -> (number, number, number, number))?,
-    -- Whether the player's middle is within one of the places that reveal it.
+    -- Whether any living player's middle is within one of the places that reveal it.
     --   Gives: True while it is.
     player_is_in_a_reveal: ((self: HiddenArea) -> boolean)?,
     -- Covers what it hides with the room's tiles in cover from, each tile of it the one that lies as far into that rectangle, counted again and again from the room's corner.
@@ -11530,11 +11700,16 @@ export type Item = Object & {
     -- Sets it: how far its pickup has gone since the room was set up.
     --   stage: How far its pickup has gone since the room was set up.
     set_stage: (self: Item, stage: "lying" | "awaiting_message" | "taken") -> (),
-    -- Whether the player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then.
+    -- Whether a player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then, to that player.
     touched: (self: Item) -> boolean,
-    -- Sets it: whether the player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then.
-    --   touched: Whether the player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then.
+    -- Sets it: whether a player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then, to that player.
+    --   touched: Whether a player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then, to that player.
     set_touched: (self: Item, touched: boolean) -> (),
+    -- The player who touched it as it lay, to whom it is given and whose its pickup then is.
+    touched_by: (self: Item) -> Player?,
+    -- Sets it: the player who touched it as it lay, to whom it is given and whose its pickup then is.
+    --   touched_by: The player who touched it as it lay, to whom it is given and whose its pickup then is.
+    set_touched_by: (self: Item, touched_by: Player?) -> (),
     -- What it is, by the world's layout and not by type file; null before it enters its room.
     type_field: (self: Item) -> any?,
     -- Sets it: what it is, by the world's layout and not by type file; null before it enters its room.
@@ -11634,7 +11809,10 @@ export type Platform = Object & {
     -- Sets it: what it is doing.
     --   does: What it is doing.
     set_does: (self: Platform, does: "waiting" | "going" | "at_far_end" | "returning" | "resting_at_home") -> (),
-    -- Whether the player stands on it.
+    -- The players standing on it, in their order.
+    --   Gives: The players standing on it.
+    riders_on: (self: Platform) -> {Player},
+    -- Whether a player stands on it.
     is_ridden: (self: Platform) -> boolean,
     -- What it is stood on by; a platform with no solid collider is an error.
     solid: (self: Platform) -> string,
@@ -11670,6 +11848,11 @@ export type Platform = Object & {
     -- Sets it: the updates left of its rest at an end of its line.
     --   wait: The updates left of its rest at an end of its line.
     set_wait: (self: Platform, wait: number) -> (),
+    -- Accessibility delay counter while a player stands on a falling StoodOn platform.
+    stand_delay: (self: Platform) -> number,
+    -- Sets it: accessibility delay counter while a player stands on a falling StoodOn platform.
+    --   stand_delay: Accessibility delay counter while a player stands on a falling StoodOn platform.
+    set_stand_delay: (self: Platform, stand_delay: number) -> (),
     -- Whether its rest is one it stays in, going no further.
     stays: (self: Platform) -> boolean,
     -- Sets it: whether its rest is one it stays in, going no further.
@@ -11700,7 +11883,10 @@ export type PlatformCode = ObjectCode & {
     rider_reach: ((self: Platform) -> number)?,
     -- What it is doing.
     does: ((self: Platform) -> "waiting" | "going" | "at_far_end" | "returning" | "resting_at_home")?,
-    -- Whether the player stands on it.
+    -- The players standing on it, in their order.
+    --   Gives: The players standing on it.
+    riders_on: ((self: Platform) -> {Player})?,
+    -- Whether a player stands on it.
     is_ridden: ((self: Platform) -> boolean)?,
     -- What it is stood on by; a platform with no solid collider is an error.
     solid: ((self: Platform) -> string)?,
@@ -11986,6 +12172,14 @@ export type Station = Object & {
     -- Sets it: how many updates after it has finished it takes no one: until it has come back to rest.
     --   rest_updates: How many updates after it has finished it takes no one: until it has come back to rest.
     set_rest_updates: (self: Station, rest_updates: number) -> (),
+    -- Whether `player` has used or refused this station since the room was set up.
+    --   player: The player asked about.
+    --   Gives: Whether they have.
+    used_this_visit: (self: Station, player: Player) -> boolean,
+    -- Whether `player` is still to step out of this station before it takes them again.
+    --   player: The player asked about.
+    --   Gives: Whether they are.
+    to_step_out: (self: Station, player: Player) -> boolean,
     -- How much of its work it has done, from 0 to 1; none while it is not working.
     work_done: (self: Station) -> number?,
     -- The region of the room the station covers.
@@ -12020,6 +12214,9 @@ export type Station = Object & {
     --   player: Who may have run into it, their move of this update made.
     --   Gives: The side; none when they have not.
     side_run_against: (self: Station, player: Player) -> "left" | "right"?,
+    -- The first living player coming to this station now, in their order: one standing in it, or one run against it, as it is used; null where none is, and the room's player addressed by this station's other paths.
+    --   Gives: The player coming to it, or null.
+    candidate_player: (self: Station) -> Player?,
     -- Whether the player stands against either side of the station, whatever they do there.
     --   player: Whose body is looked at: whether its left or right edge meets the station's, level with it.
     --   Gives: True while they do.
@@ -12081,16 +12278,10 @@ export type Station = Object & {
     -- Sets it: whether its question has been asked for and not yet answered.
     --   asking: Whether its question has been asked for and not yet answered.
     set_asking: (self: Station, asking: boolean) -> (),
-    -- Whether one stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes no one until the room is entered anew.
-    used_this_visit: (self: Station) -> boolean,
-    -- Sets it: whether one stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes no one until the room is entered anew.
-    --   used_this_visit: Whether one stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes no one until the room is entered anew.
-    set_used_this_visit: (self: Station, used_this_visit: boolean) -> (),
-    -- Whether the player left a save made unasked and is still to step out of the station before it takes them again.
-    to_step_out: (self: Station) -> boolean,
-    -- Sets it: whether the player left a save made unasked and is still to step out of the station before it takes them again.
-    --   to_step_out: Whether the player left a save made unasked and is still to step out of the station before it takes them again.
-    set_to_step_out: (self: Station, to_step_out: boolean) -> (),
+    -- Whether each player stood in has been used or refused since the room was set up, or the room was entered in it, so that it takes that player no more until the room is entered anew; another player is taken all the same.
+    used_this_visit_by: (self: Station) -> any,
+    -- Whether each player left a save made unasked and is still to step out of the station before it takes them again.
+    to_step_out_by: (self: Station) -> any,
     -- What it does with the player it holds before it asks, while that goes on; null when nothing does.
     prelude: (self: Station) -> any?,
     -- Sets it: what it does with the player it holds before it asks, while that goes on; null when nothing does.
@@ -12101,11 +12292,8 @@ export type Station = Object & {
     -- Sets it: the effect its work leaves, kept from the update it took the player on through its prelude.
     --   effect: The effect its work leaves, kept from the update it took the player on through its prelude.
     set_effect: (self: Station, effect: string) -> (),
-    -- Whether one who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then.
-    stood_in_last_update: (self: Station) -> boolean,
-    -- Sets it: whether one who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then.
-    --   stood_in_last_update: Whether one who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then.
-    set_stood_in_last_update: (self: Station, stood_in_last_update: boolean) -> (),
+    -- Whether each player who stands in it stood plainly in it on the update before: one that takes on the update after (takes on update after) takes them then.
+    stood_in_by: (self: Station) -> any,
     -- The side of a station run against that took hold of the player as their run met it, asking nothing first; its work begins on its own turn (on step). Null while it holds no one so.
     held_at: (self: Station) -> "left" | "right"?,
     -- Sets it: the side of a station run against that took hold of the player as their run met it, asking nothing first; its work begins on its own turn (on step). Null while it holds no one so.
@@ -12141,6 +12329,21 @@ export type Station = Object & {
     -- Sets it: whether its first update in the room is still to come: what it showed as the room was set up stands through that one.
     --   before_first_update: Whether its first update in the room is still to come: what it showed as the room was set up stands through that one.
     set_before_first_update: (self: Station, before_first_update: boolean) -> (),
+    -- The player this station has taken hold of and is working for, where it has one: kept from their taking until it lets them go, across its question and its pause. Null while it takes no one.
+    user: (self: Station) -> Player?,
+    -- Sets it: the player this station has taken hold of and is working for, where it has one: kept from their taking until it lets them go, across its question and its pause. Null while it takes no one.
+    --   user: The player this station has taken hold of and is working for, where it has one: kept from their taking until it lets them go, across its question and its pause. Null while it takes no one.
+    set_user: (self: Station, user: Player?) -> (),
+    -- The player this station is about to take hold of, where one is coming to it: kept from their coming until its question is answered, which may be updates later and in another mode.
+    next_user: (self: Station) -> Player?,
+    -- Sets it: the player this station is about to take hold of, where one is coming to it: kept from their coming until its question is answered, which may be updates later and in another mode.
+    --   next_user: The player this station is about to take hold of, where one is coming to it: kept from their coming until its question is answered, which may be updates later and in another mode.
+    set_next_user: (self: Station, next_user: Player?) -> (),
+    -- The player held at the station as they ran against it, kept from their meeting until its turn.
+    held_by: (self: Station) -> Player?,
+    -- Sets it: the player held at the station as they ran against it, kept from their meeting until its turn.
+    --   held_by: The player held at the station as they ran against it, kept from their meeting until its turn.
+    set_held_by: (self: Station, held_by: Player?) -> (),
     [string]: any,
 }
 
@@ -12194,6 +12397,14 @@ export type StationCode = ObjectCode & {
     done_sound_after: ((self: Station) -> number)?,
     -- How many updates after it has finished it takes no one: until it has come back to rest.
     rest_updates: ((self: Station) -> number)?,
+    -- Whether `player` has used or refused this station since the room was set up.
+    --   player: The player asked about.
+    --   Gives: Whether they have.
+    used_this_visit: ((self: Station, player: Player) -> boolean)?,
+    -- Whether `player` is still to step out of this station before it takes them again.
+    --   player: The player asked about.
+    --   Gives: Whether they are.
+    to_step_out: ((self: Station, player: Player) -> boolean)?,
     -- How much of its work it has done, from 0 to 1; none while it is not working.
     work_done: ((self: Station) -> number?)?,
     -- The region of the room the station covers.
@@ -12228,6 +12439,9 @@ export type StationCode = ObjectCode & {
     --   player: Who may have run into it, their move of this update made.
     --   Gives: The side; none when they have not.
     side_run_against: ((self: Station, player: Player) -> "left" | "right"?)?,
+    -- The first living player coming to this station now, in their order: one standing in it, or one run against it, as it is used; null where none is, and the room's player addressed by this station's other paths.
+    --   Gives: The player coming to it, or null.
+    candidate_player: ((self: Station) -> Player?)?,
     -- Whether the player stands against either side of the station, whatever they do there.
     --   player: Whose body is looked at: whether its left or right edge meets the station's, level with it.
     --   Gives: True while they do.
@@ -13133,6 +13347,9 @@ export type Elevator = Object & {
     is_stood_on: (self: Elevator, under_left: number, under_top: number, under_width: number, under_height: number, from_left: boolean) -> boolean,
     -- FAST ELEVATORS, as Super Metroid Redux's are (elevator pace).
     fast_elevators: (self: Elevator) -> boolean,
+    -- Holds every rider above it: everyone standing on it as the ride set off, or the one player given where the ride has no riders kept.
+    --   samus: The player given.
+    hold_riders: (self: Elevator, samus: Player) -> (),
     -- Its door armed, it starts the ride on a fresh press of its way; without one the door is disarmed.
     --   journey: The session's ride, which is begun or whose door is disarmed.
     --   samus: Samus, whose press is read, and whose shots, bombs and charge are gone as the ride begins.
@@ -13168,6 +13385,8 @@ export type Elevator = Object & {
     -- Sets it: the timelines its data gives; none until that is read.
     --   timelines: The timelines its data gives; none until that is read.
     set_timelines: (self: Elevator, timelines: any) -> (),
+    -- Who is riding it, where a ride has begun: everyone standing on it as it set off, held above it together until it comes to rest. Empty but on a ride.
+    riders: (self: Elevator) -> {Player},
     -- How far below the display's standard top Samus is shown on the ride it takes her away on: the display is carried with her, so that she rides at an even height where the camera, which follows as the cartridge's does, holds still and then catches up. Null but on such a ride.
     shown_below_top: (self: Elevator) -> number?,
     -- Sets it: how far below the display's standard top Samus is shown on the ride it takes her away on: the display is carried with her, so that she rides at an even height where the camera, which follows as the cartridge's does, holds still and then catches up. Null but on such a ride.
@@ -13219,6 +13438,9 @@ export type ElevatorCode = ObjectCode & {
     is_stood_on: ((self: Elevator, under_left: number, under_top: number, under_width: number, under_height: number, from_left: boolean) -> boolean)?,
     -- FAST ELEVATORS, as Super Metroid Redux's are (elevator pace).
     fast_elevators: ((self: Elevator) -> boolean)?,
+    -- Holds every rider above it: everyone standing on it as the ride set off, or the one player given where the ride has no riders kept.
+    --   samus: The player given.
+    hold_riders: ((self: Elevator, samus: Player) -> ())?,
     -- Its door armed, it starts the ride on a fresh press of its way; without one the door is disarmed.
     --   journey: The session's ride, which is begun or whose door is disarmed.
     --   samus: Samus, whose press is read, and whose shots, bombs and charge are gone as the ride begins.
@@ -25167,6 +25389,11 @@ export type Tripper = Enemy & {
     -- Sets it: whether it counts as showing its moving picture, and not its still one.
     --   shows_moving: Whether it counts as showing its moving picture, and not its still one.
     set_shows_moving: (self: Tripper, shows_moving: boolean) -> (),
+    -- Accessibility delay counter while a player stands on the platform before it begins sinking.
+    sink_delay: (self: Tripper) -> number,
+    -- Sets it: accessibility delay counter while a player stands on the platform before it begins sinking.
+    --   sink_delay: Accessibility delay counter while a player stands on the platform before it begins sinking.
+    set_sink_delay: (self: Tripper, sink_delay: number) -> (),
     [string]: any,
 }
 
@@ -28154,6 +28381,10 @@ export type SpecialAttackCode = ShotCode & {
 export type SpinJumpingState = PlayerState & {
     -- The picture of the spin she shows, as play counts it, held as long as her pictures are held where she is: so a spin in water turns as slowly as the cartridge's. Null while the spin's pictures are not counted.
     counted_picture: (self: SpinJumpingState) -> number?,
+    -- Whether Easy Wall Jump is enabled and allowed (disabled under TAS Sync / cartridge play).
+    --   samus: Samus, or any joined player.
+    --   Gives: True while Easy Wall Jump is on and play is not held to the cartridge.
+    easy_wall_jump_on: (self: SpinJumpingState, samus: Samus) -> boolean,
     -- The look of the spin she is in, or of that spin braced against a wall on the updates it is ready to jump off one: the picture a wall jump is waited for in.
     look: (self: SpinJumpingState) -> string,
     -- The sound of the spin she shows, asked for again as a door's passage ends: chosen by her look alone, never the underwater one, as the cartridge picks it from her pose.
@@ -28202,6 +28433,11 @@ export type SpinJumpingState = PlayerState & {
     --   samus: Samus, whose values name the pictures that sound under water.
     --   swamped: Whether she is wholly under a liquid that hinders her.
     count_picture: (self: SpinJumpingState, samus: Samus, swamped: boolean) -> (),
+    -- Launches her off the stuck wall as a spin jump facing the opposite wall, so touching the opposite wall sticks again automatically. Used when Easy Wall Jump is enabled.
+    --   owner: Samus, or any joined player.
+    --   samus: Her game player.
+    --   Gives: This spin jump state, continuing seamlessly across the shaft.
+    launch_easy_wall_spin: (self: SpinJumpingState, owner: Player, samus: Samus) -> SpinJumpingState,
     -- The side away from the direction held, which the cartridge feels for a wall on: right when left is held, and otherwise left when right is; none with neither.
     --   owner: Samus, by the directions she holds, whichever way she faces.
     --   Gives: The side; null for none.
@@ -28258,6 +28494,26 @@ export type SpinJumpingState = PlayerState & {
     -- Sets it: whether this update is one on which the spin is ready to jump off a wall it has found.
     --   shows_ready: Whether this update is one on which the spin is ready to jump off a wall it has found.
     set_shows_ready: (self: SpinJumpingState, shows_ready: boolean) -> (),
+    -- Whether Easy Wall Jump currently has her stuck to a wall, ready to spin-jump across.
+    stuck_to_wall: (self: SpinJumpingState) -> boolean,
+    -- Sets it: whether Easy Wall Jump currently has her stuck to a wall, ready to spin-jump across.
+    --   stuck_to_wall: Whether Easy Wall Jump currently has her stuck to a wall, ready to spin-jump across.
+    set_stuck_to_wall: (self: SpinJumpingState, stuck_to_wall: boolean) -> (),
+    -- The side the stuck wall lies on.
+    stuck_wall_side: (self: SpinJumpingState) -> "left" | "right",
+    -- Sets it: the side the stuck wall lies on.
+    --   stuck_wall_side: The side the stuck wall lies on.
+    set_stuck_wall_side: (self: SpinJumpingState, stuck_wall_side: "left" | "right") -> (),
+    -- The solid/frozen enemy she is stuck to, if any, shaken when she kicks off.
+    stuck_wall_enemy: (self: SpinJumpingState) -> Enemy?,
+    -- Sets it: the solid/frozen enemy she is stuck to, if any, shaken when she kicks off.
+    --   stuck_wall_enemy: The solid/frozen enemy she is stuck to, if any, shaken when she kicks off.
+    set_stuck_wall_enemy: (self: SpinJumpingState, stuck_wall_enemy: Enemy?) -> (),
+    -- Updates left before she may stick to a wall again (prevents immediately re-sticking after kicking off or dropping).
+    wall_stick_cooldown: (self: SpinJumpingState) -> number,
+    -- Sets it: updates left before she may stick to a wall again (prevents immediately re-sticking after kicking off or dropping).
+    --   wall_stick_cooldown: Updates left before she may stick to a wall again (prevents immediately re-sticking after kicking off or dropping).
+    set_wall_stick_cooldown: (self: SpinJumpingState, wall_stick_cooldown: number) -> (),
     [string]: any,
 }
 
@@ -28265,6 +28521,10 @@ export type SpinJumpingState = PlayerState & {
 export type SpinJumpingStateCode = PlayerStateCode & {
     -- The picture of the spin she shows, as play counts it, held as long as her pictures are held where she is: so a spin in water turns as slowly as the cartridge's. Null while the spin's pictures are not counted.
     counted_picture: ((self: SpinJumpingState) -> number?)?,
+    -- Whether Easy Wall Jump is enabled and allowed (disabled under TAS Sync / cartridge play).
+    --   samus: Samus, or any joined player.
+    --   Gives: True while Easy Wall Jump is on and play is not held to the cartridge.
+    easy_wall_jump_on: ((self: SpinJumpingState, samus: Samus) -> boolean)?,
     -- The look of the spin she is in, or of that spin braced against a wall on the updates it is ready to jump off one: the picture a wall jump is waited for in.
     look: ((self: SpinJumpingState) -> string)?,
     -- The sound of the spin she shows, asked for again as a door's passage ends: chosen by her look alone, never the underwater one, as the cartridge picks it from her pose.
@@ -28313,6 +28573,11 @@ export type SpinJumpingStateCode = PlayerStateCode & {
     --   samus: Samus, whose values name the pictures that sound under water.
     --   swamped: Whether she is wholly under a liquid that hinders her.
     count_picture: ((self: SpinJumpingState, samus: Samus, swamped: boolean) -> ())?,
+    -- Launches her off the stuck wall as a spin jump facing the opposite wall, so touching the opposite wall sticks again automatically. Used when Easy Wall Jump is enabled.
+    --   owner: Samus, or any joined player.
+    --   samus: Her game player.
+    --   Gives: This spin jump state, continuing seamlessly across the shaft.
+    launch_easy_wall_spin: ((self: SpinJumpingState, owner: Player, samus: Samus) -> SpinJumpingState)?,
     -- The side away from the direction held, which the cartridge feels for a wall on: right when left is held, and otherwise left when right is; none with neither.
     --   owner: Samus, by the directions she holds, whichever way she faces.
     --   Gives: The side; null for none.

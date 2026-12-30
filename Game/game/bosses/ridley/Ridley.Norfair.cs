@@ -318,7 +318,7 @@ public partial class Ridley
     /// <param name="hurt">Whether its hurt holds: it then acts only every other update.</param>
     protected virtual void BehaveInNorfair(bool hurt)
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         // Hurt, it acts only every other update, and loses its grip on how it carries Samus.
         bool acts = !hurt || Updates % 2 == 0;
         _hurtLag = hurt ? Math.Min(8, _hurtLag + 1) : Math.Max(0, _hurtLag - 4);

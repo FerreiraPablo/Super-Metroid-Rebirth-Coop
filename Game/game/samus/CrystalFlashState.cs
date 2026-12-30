@@ -190,7 +190,7 @@ public partial class CrystalFlashState : PlayerState, IPlayerLook, IGoesOnBeneat
         // One is taken whatever is left: a count it takes past nought runs on below it, as the cartridge's word does.
         owner.Inventory.TakeOnePastNothing(Ammunition[_kind]);
         // What her energy has no room for goes to her reserves, as her ship's refill does.
-        EnergyRestore.Give(owner.Inventory, samus.Values.CrystalFlashEnergyEach);
+        EnergyRestore.Give(owner, samus.Values.CrystalFlashEnergyEach);
 
         // The kind is done once its countdown runs out, which a grip's struggles counted on the same word hold off:
         // a flash in Draygon's grip goes on taking the kind it is on.

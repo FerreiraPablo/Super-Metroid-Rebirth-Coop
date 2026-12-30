@@ -54,7 +54,7 @@ public partial class Samus
     {
         return Input.IsHeld(Actions.CrystalFlash) &&
             Velocity.Y.IsZero &&
-            Inventory.Amount(Amounts.Energy) < Values.CrystalFlashEnergyBelow &&
+            EnergyNow < Values.CrystalFlashEnergyBelow &&
             Inventory.Amount(Amounts.ReserveEnergy) == 0 &&
             CrystalFlashState.Ammunition.All(kind => Inventory.Amount(kind) >= Values.CrystalFlashAmmunition);
     }

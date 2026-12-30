@@ -61,7 +61,7 @@ internal sealed class HudAnswers(HudNames names)
         {
             _steppedOn = session.UpdateNumber;
             _updates++;
-            int energy = samus.Inventory.Amount(Inventory.Energy);
+            int energy = samus.EnergyNow;
             if (!moves)
                 _roll = new EnergyRoll();
             Energy = _roll.Step(energy, _updates);

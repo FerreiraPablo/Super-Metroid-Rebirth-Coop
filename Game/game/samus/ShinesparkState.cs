@@ -468,7 +468,7 @@ public partial class ShinesparkState : PlayerState, IPlayerLook, IGoesOnBeneathA
         // The tester's invincibility takes away only the spark's end for want of energy: it goes on costing her,
         // down to one.
         bool cannotDie = samus.Room.Session.Service<Assists.TesterAssists>().Now(samus.Room.Session).Invincible;
-        int energy = samus.Inventory.Amount(Amounts.Energy);
+        int energy = samus.EnergyNow;
         bool spent = !cannotDie && energy < samus.Values.ShinesparkLeastEnergy;
         if (cannotDie ? energy > 1 : !spent)
             PayForFlight(samus);
@@ -584,7 +584,7 @@ public partial class ShinesparkState : PlayerState, IPlayerLook, IGoesOnBeneathA
 
     /// <summary>Takes from her what an update of the flight costs: one of her energy, which she has.</summary>
     /// <param name="samus">Samus, flying.</param>
-    protected virtual void PayForFlight(Samus samus) => samus.Inventory.Lose(Amounts.Energy, 1);
+    protected virtual void PayForFlight(Samus samus) => samus.LoseEnergy(1);
 
     /// <summary>
     /// Has the crash's echoes go round her by an update, until they are to be drawn in: facing left they turn toward greater

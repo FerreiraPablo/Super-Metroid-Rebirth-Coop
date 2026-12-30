@@ -286,7 +286,7 @@ public partial class MorphBallInDepth : Node2D, Engine.Looks.IDrawnLook
             ((StandardMaterial3D)model.Core).AlbedoColor = look.Core;
 
         // Drawn at the window's size: as many of the window's pixels to each of the game's as the display shows.
-        PixelRect view = room.Session.Shown.RectOf(room.Session.Camera);
+        PixelRect view = room.VisibleDisplay;
         float each = Math.Max(1f, (float)GamePicture.PixelsAround(this).Y / view.Height);
         int across = Mathf.CeilToInt(ShellRadius * 2 * each);
         if (model.Scene.Size.X != across)

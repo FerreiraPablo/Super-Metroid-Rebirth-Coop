@@ -281,7 +281,7 @@ internal sealed class HudNames
             if (!fight.HasStarted || fight.IsFinished || fight.GetNodeOrNull(fight.Boss) is not Enemy { HasRisenToFight: true } boss
                 || !_data.Bosses.TryGetValue(Path.GetFileNameWithoutExtension(boss.DataFile), out string? words))
                 continue;
-            if (ShowsItself(boss, room, session.Shown.RectOf(session.Camera)))
+            if (ShowsItself(boss, room, room.VisibleDisplay))
                 _bossSeen++;
             _bossNamed = _bossSeen >= BossSeenFor;
             return _bossNamed ? words : null;

@@ -349,13 +349,13 @@ Shows a part's step on its visual: as the step is, unless the enemy shows its pa
 
 #### `self:player_across()`
 
-How far right of it the player is, in whole pixels; less than nothing for left.
+How far right of it the player it answers to is, in whole pixels; less than nothing for left.
 
 **Gives** whole number.
 
 #### `self:player_down()`
 
-How far below it the player is, in whole pixels; less than nothing for above.
+How far below it the player it answers to is, in whole pixels; less than nothing for above.
 
 **Gives** whole number.
 
@@ -842,9 +842,15 @@ Sets it: what shows it, if its scene gives it a visual.
 | --- | --- | --- |
 | `visual` | something of the game's own, to keep and to give back; may be left out | What shows it, if its scene gives it a visual. |
 
+#### `self:target_player()`
+
+The player this enemy answered to at this update's opening, kept all update: the living player nearest it then in its room (nearest alive player to), in their order where two were as near; the room's player where none lived. One only in a one-player game, and kept whole an update so its aim, facing and moving in one turn are of one player even as players cross.
+
+**Gives** player.
+
 #### `self:target()`
 
-Where the player is: what most enemies aim at and move toward.
+Where the player it answers to is: what most enemies aim at and move toward.
 
 **Gives** x: number, y: number.
 
@@ -1664,6 +1670,16 @@ Gives the player `offset` to move by: for an enemy that takes its rider with it,
 | `offset_x` | number | How far to move them, in pixels across and down. Across. |
 | `offset_y` | number | How far to move them, in pixels across and down. Down. |
 
+#### `self:shift_player_for(who, offset_x, offset_y)`
+
+Gives `who` `offset` to move by, as shift player does for the room's player.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player to move. |
+| `offset_x` | number | How far to move them, in pixels across and down. Across. |
+| `offset_y` | number | How far to move them, in pixels across and down. Down. |
+
 #### `self:show_position()`
 
 Puts its node where it is, so that it is drawn there.
@@ -1766,9 +1782,15 @@ Lets go of the solid a freeze gave the enemy's body: its own solid goes back to 
 
 Ends the enemy's status.
 
+#### `self:touching_player()`
+
+The player this enemy's touch is on now, for what a touch does to who it touches: that player, drained, seized and struck, not the room's player where another's touch it is.
+
+**Gives** player.
+
 #### `self:touch_player()`
 
-Lets the enemy touch the player if a part of it overlaps the player's body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens.
+Lets the enemy touch a player if a part of it overlaps their body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens. Each living player is asked in their order; the first touched is the one touched.
 
 #### `self:own_size()`
 
@@ -1797,6 +1819,16 @@ Whether no hit can land on it for the moment, as for the updates a hit whose rea
 #### `self:part_touching_player()`
 
 The part of the enemy that overlaps the player's body, if one does: a hitbox, or failing any hitboxes a hurtbox.
+
+**Gives** text, the name of the part or nil: the part; none while they do not touch.
+
+#### `self:part_touching_player_for(who)`
+
+The part of the enemy that overlaps `who`'s body, if one does: a hitbox, or failing any hitboxes a hurtbox.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player asked about. |
 
 **Gives** text, the name of the part or nil: the part; none while they do not touch.
 
@@ -1843,6 +1875,17 @@ Strikes the player with the enemy's body for `damage`, as its touch does: they a
 | `damage` | whole number | The energy it takes before the player's suits lessen it, a whole number from 0 up. |
 
 **Gives** boolean: whether it hurt the player: false where they were safe from hits, or struck the enemy instead.
+
+#### `self:strike_player_for(who, damage)`
+
+Strikes `who` with the enemy's body for `damage`, as its touch does.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player struck. |
+| `damage` | whole number | The energy it takes before their suits lessen it, a whole number from 0 up. |
+
+**Gives** boolean: whether it hurt them.
 
 #### `self:on_touched_player()`
 
@@ -2138,6 +2181,34 @@ Sets it: the solid the engine gives an enemy that has no solid of its own, for t
 | --- | --- | --- |
 | `frozen_solid` | text, the name of the part; may be left out | The solid the engine gives an enemy that has no solid of its own, for the one state in which every enemy is solid: frozen, it blocks and carries by the shape its own size then has (own size). It is made as the enemy freezes and taken away as it thaws, so that it is among the enemy's colliders only while the enemy does nothing: a class that goes through all its colliders never meets it. It is not the enemy's solid. |
 
+#### `self:target_stamp()`
+
+The update target player was last settled on.
+
+**Gives** whole number.
+
+#### `self:set_target_stamp(target_stamp)`
+
+Sets it: the update target player was last settled on.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `target_stamp` | whole number | The update target player was last settled on. |
+
+#### `self:target_cached()`
+
+The player target player settled on at target stamp.
+
+**Gives** player.
+
+#### `self:set_target_cached(target_cached)`
+
+Sets it: the player target player settled on at target stamp.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `target_cached` | player | The player target player settled on at target stamp. |
+
 #### `self:standing_field()`
 
 What standing says, behind the player until its data is read.
@@ -2393,6 +2464,20 @@ Sets it: whether the enemy's solid collider is on when it is not frozen.
 | Given | Written as | What it is |
 | --- | --- | --- |
 | `solid_when_not_frozen` | boolean | Whether the enemy's solid collider is on when it is not frozen. |
+
+#### `self:touching_player_field()`
+
+The player this enemy's touch is on this update: the one whose touch was found (touch player), struck by strike player; the one it answers to where a game strikes without one.
+
+**Gives** player or nil.
+
+#### `self:set_touching_player_field(touching_player_field?)`
+
+Sets it: the player this enemy's touch is on this update: the one whose touch was found (touch player), struck by strike player; the one it answers to where a game strikes without one.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `touching_player_field` | player; may be left out | The player this enemy's touch is on this update: the one whose touch was found (touch player), struck by strike player; the one it answers to where a game strikes without one. |
 
 #### `self:taking_group_status()`
 
@@ -2734,13 +2819,13 @@ Shows a part's step on its visual: as the step is, unless the enemy shows its pa
 
 #### `player_across(self)`
 
-How far right of it the player is, in whole pixels; less than nothing for left.
+How far right of it the player it answers to is, in whole pixels; less than nothing for left.
 
 **Gives** whole number.
 
 #### `player_down(self)`
 
-How far below it the player is, in whole pixels; less than nothing for above.
+How far below it the player it answers to is, in whole pixels; less than nothing for above.
 
 **Gives** whole number.
 
@@ -3049,9 +3134,15 @@ What shows it, if its scene gives it a visual.
 
 **Gives** something of the game's own, to keep and to give back or nil.
 
+#### `target_player(self)`
+
+The player this enemy answered to at this update's opening, kept all update: the living player nearest it then in its room (nearest alive player to), in their order where two were as near; the room's player where none lived. One only in a one-player game, and kept whole an update so its aim, facing and moving in one turn are of one player even as players cross.
+
+**Gives** player.
+
 #### `target(self)`
 
-Where the player is: what most enemies aim at and move toward.
+Where the player it answers to is: what most enemies aim at and move toward.
 
 **Gives** x: number, y: number.
 
@@ -3949,6 +4040,16 @@ Gives the player `offset` to move by: for an enemy that takes its rider with it,
 | `offset_x` | number | How far to move them, in pixels across and down. Across. |
 | `offset_y` | number | How far to move them, in pixels across and down. Down. |
 
+#### `shift_player_for(self, who, offset_x, offset_y)`
+
+Gives `who` `offset` to move by, as shift player does for the room's player.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player to move. |
+| `offset_x` | number | How far to move them, in pixels across and down. Across. |
+| `offset_y` | number | How far to move them, in pixels across and down. Down. |
+
 #### `show_position(self)`
 
 Puts its node where it is, so that it is drawn there.
@@ -4051,9 +4152,15 @@ Lets go of the solid a freeze gave the enemy's body: its own solid goes back to 
 
 Ends the enemy's status.
 
+#### `touching_player(self)`
+
+The player this enemy's touch is on now, for what a touch does to who it touches: that player, drained, seized and struck, not the room's player where another's touch it is.
+
+**Gives** player.
+
 #### `touch_player(self)`
 
-Lets the enemy touch the player if a part of it overlaps the player's body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens.
+Lets the enemy touch a player if a part of it overlaps their body. A player whose body is itself an attack is kept safe from no enemy by an earlier hurt: as an enemy that shows a picture takes its turn to touch, whatever safety a hurt left the player ends, whether or not the two then meet. A player still safe from a hurt is not touched at all: the touch is not looked for, and nothing the enemy does on touching them happens. Each living player is asked in their order; the first touched is the one touched.
 
 #### `own_size(self)`
 
@@ -4082,6 +4189,16 @@ Whether no hit can land on it for the moment, as for the updates a hit whose rea
 #### `part_touching_player(self)`
 
 The part of the enemy that overlaps the player's body, if one does: a hitbox, or failing any hitboxes a hurtbox.
+
+**Gives** text, the name of the part or nil: the part; none while they do not touch.
+
+#### `part_touching_player_for(self, who)`
+
+The part of the enemy that overlaps `who`'s body, if one does: a hitbox, or failing any hitboxes a hurtbox.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player asked about. |
 
 **Gives** text, the name of the part or nil: the part; none while they do not touch.
 
@@ -4128,6 +4245,17 @@ Strikes the player with the enemy's body for `damage`, as its touch does: they a
 | `damage` | whole number | The energy it takes before the player's suits lessen it, a whole number from 0 up. |
 
 **Gives** boolean: whether it hurt the player: false where they were safe from hits, or struck the enemy instead.
+
+#### `strike_player_for(self, who, damage)`
+
+Strikes `who` with the enemy's body for `damage`, as its touch does.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `who` | player | The player struck. |
+| `damage` | whole number | The energy it takes before their suits lessen it, a whole number from 0 up. |
+
+**Gives** boolean: whether it hurt them.
 
 #### `on_touched_player(self)`
 

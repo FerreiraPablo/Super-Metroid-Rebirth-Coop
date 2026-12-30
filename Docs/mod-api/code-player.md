@@ -665,9 +665,105 @@ How far the body reaches above and below its middle right now, in pixels.
 
 #### `self:inventory()`
 
-What the player carries.
+What the player carries. In co-operative play every player carries the same one (share inventory with): equipment, capacities and ammunition are one arsenal, while energy is each player's own (energy now).
 
 **Gives** something of the game's own, to keep and to give back.
+
+#### `self:share_inventory_with(shared)`
+
+Shares another player's inventory, so that what either collects, spends or expands is both of theirs. Energy is not shared with it: a player who shares gives their energy its own count first (track own energy).
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `shared` | something of the game's own, to keep and to give back | The inventory to carry henceforth. |
+
+#### `self:has_own_energy()`
+
+Whether this player keeps their energy apart from the inventory every player shares.
+
+**Gives** boolean.
+
+#### `self:energy_now()`
+
+How much energy this player has now: their own count where they keep one, else the inventory's.
+
+**Gives** whole number.
+
+#### `self:energy_capacity()`
+
+The most energy this player can hold, which co-operative players hold in common with their arsenal.
+
+**Gives** whole number.
+
+#### `self:track_own_energy()`
+
+Gives this player an energy count of their own, holding what they have now. Where they can hold nothing yet, as before their first room has given them a capacity, it is deferred: kept untracked until a capacity gives them an amount to hold.
+
+#### `self:set_own_energy(energy)`
+
+Gives this player an energy count of their own, holding `energy`; deferred as track own energy where they can hold nothing yet.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `energy` | whole number | How much energy, held no more than they can hold and no less than nothing. |
+
+#### `self:set_energy_now(energy)`
+
+Puts this player's energy at `energy`, in their own count where they keep one.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `energy` | whole number | How much energy. |
+
+#### `self:add_energy(quantity)`
+
+Adds energy to this player, up to what they can hold.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `quantity` | whole number | How much is offered, 0 or more. |
+
+**Gives** whole number: how much was added.
+
+#### `self:fill_energy()`
+
+Fills this player's energy to what they can hold.
+
+#### `self:lose_energy(quantity)`
+
+Takes `quantity` of this player's energy, stopping at nothing left.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `quantity` | whole number | How much is taken, 0 or more. |
+
+#### `self:is_dead_waiting()`
+
+Whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player).
+
+**Gives** boolean.
+
+#### `self:set_is_dead_waiting(is_dead_waiting)`
+
+Sets it: whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player).
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `is_dead_waiting` | boolean | Whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player). |
+
+#### `self:dead_waiting_for()`
+
+How many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays.
+
+**Gives** whole number.
+
+#### `self:set_dead_waiting_for(dead_waiting_for)`
+
+Sets it: how many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `dead_waiting_for` | whole number | How many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays. |
 
 #### `self:weapons()`
 
@@ -3083,6 +3179,34 @@ Sets it: the speed across and the steering a landing brought to rest on this upd
 | `across` | number; may be left out | The speed across and the steering a landing brought to rest on this update; none when the player's move landed them nowhere. |
 | `steering` | one of "steered", "unsteered", "reversing"; may be left out | The speed across and the steering a landing brought to rest on this update; none when the player's move landed them nowhere. |
 
+#### `self:inventory_field()`
+
+What the player carries.
+
+**Gives** something of the game's own, to keep and to give back.
+
+#### `self:set_inventory_field(inventory_field)`
+
+Sets it: what the player carries.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `inventory_field` | something of the game's own, to keep and to give back | What the player carries. |
+
+#### `self:own_energy()`
+
+This player's own energy count, where they keep one apart from their inventory's; null while they do not.
+
+**Gives** whole number or nil.
+
+#### `self:set_own_energy(own_energy?)`
+
+Sets it: this player's own energy count, where they keep one apart from their inventory's; null while they do not.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `own_energy` | whole number; may be left out | This player's own energy count, where they keep one apart from their inventory's; null while they do not. |
+
 #### `self:weapons_field()`
 
 The player's weapons, once they are first asked for.
@@ -4486,9 +4610,89 @@ How far the body reaches above and below its middle right now, in pixels.
 
 #### `inventory(self)`
 
-What the player carries.
+What the player carries. In co-operative play every player carries the same one (share inventory with): equipment, capacities and ammunition are one arsenal, while energy is each player's own (energy now).
 
 **Gives** something of the game's own, to keep and to give back.
+
+#### `share_inventory_with(self, shared)`
+
+Shares another player's inventory, so that what either collects, spends or expands is both of theirs. Energy is not shared with it: a player who shares gives their energy its own count first (track own energy).
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `shared` | something of the game's own, to keep and to give back | The inventory to carry henceforth. |
+
+#### `has_own_energy(self)`
+
+Whether this player keeps their energy apart from the inventory every player shares.
+
+**Gives** boolean.
+
+#### `energy_now(self)`
+
+How much energy this player has now: their own count where they keep one, else the inventory's.
+
+**Gives** whole number.
+
+#### `energy_capacity(self)`
+
+The most energy this player can hold, which co-operative players hold in common with their arsenal.
+
+**Gives** whole number.
+
+#### `track_own_energy(self)`
+
+Gives this player an energy count of their own, holding what they have now. Where they can hold nothing yet, as before their first room has given them a capacity, it is deferred: kept untracked until a capacity gives them an amount to hold.
+
+#### `set_own_energy(self, energy)`
+
+Gives this player an energy count of their own, holding `energy`; deferred as track own energy where they can hold nothing yet.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `energy` | whole number | How much energy, held no more than they can hold and no less than nothing. |
+
+#### `set_energy_now(self, energy)`
+
+Puts this player's energy at `energy`, in their own count where they keep one.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `energy` | whole number | How much energy. |
+
+#### `add_energy(self, quantity)`
+
+Adds energy to this player, up to what they can hold.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `quantity` | whole number | How much is offered, 0 or more. |
+
+**Gives** whole number: how much was added.
+
+#### `fill_energy(self)`
+
+Fills this player's energy to what they can hold.
+
+#### `lose_energy(self, quantity)`
+
+Takes `quantity` of this player's energy, stopping at nothing left.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `quantity` | whole number | How much is taken, 0 or more. |
+
+#### `is_dead_waiting(self)`
+
+Whether this player, in co-operative play, has died while others live and is waiting to join play again. They are already out of it: unseen, untargeted and unplayed until they come back (respawn player).
+
+**Gives** boolean.
+
+#### `dead_waiting_for(self)`
+
+How many updates this player has been dead waiting to join again, or, while their death pose plays, dying with others living. Counted by their room each update it plays.
+
+**Gives** whole number.
 
 #### `weapons(self)`
 

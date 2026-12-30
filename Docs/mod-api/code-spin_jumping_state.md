@@ -19,6 +19,16 @@ The picture of the spin she shows, as play counts it, held as long as her pictur
 
 **Gives** whole number or nil.
 
+#### `self:easy_wall_jump_on(samus)`
+
+Whether Easy Wall Jump is enabled and allowed (disabled under TAS Sync / cartridge play).
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `samus` | samus | Samus, or any joined player. |
+
+**Gives** boolean: true while Easy Wall Jump is on and play is not held to the cartridge.
+
 #### `self:look()`
 
 The look of the spin she is in, or of that spin braced against a wall on the updates it is ready to jump off one: the picture a wall jump is waited for in.
@@ -136,6 +146,17 @@ Counts the picture she shows on by an update, where the cartridge's movement rea
 | --- | --- | --- |
 | `samus` | samus | Samus, whose values name the pictures that sound under water. |
 | `swamped` | boolean | Whether she is wholly under a liquid that hinders her. |
+
+#### `self:launch_easy_wall_spin(owner, samus)`
+
+Launches her off the stuck wall as a spin jump facing the opposite wall, so touching the opposite wall sticks again automatically. Used when Easy Wall Jump is enabled.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `owner` | player | Samus, or any joined player. |
+| `samus` | samus | Her game player. |
+
+**Gives** spin_jumping_state: this spin jump state, continuing seamlessly across the shaft.
 
 #### `self:away_from_held(owner)`
 
@@ -288,6 +309,62 @@ Sets it: whether this update is one on which the spin is ready to jump off a wal
 | --- | --- | --- |
 | `shows_ready` | boolean | Whether this update is one on which the spin is ready to jump off a wall it has found. |
 
+#### `self:stuck_to_wall()`
+
+Whether Easy Wall Jump currently has her stuck to a wall, ready to spin-jump across.
+
+**Gives** boolean.
+
+#### `self:set_stuck_to_wall(stuck_to_wall)`
+
+Sets it: whether Easy Wall Jump currently has her stuck to a wall, ready to spin-jump across.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `stuck_to_wall` | boolean | Whether Easy Wall Jump currently has her stuck to a wall, ready to spin-jump across. |
+
+#### `self:stuck_wall_side()`
+
+The side the stuck wall lies on.
+
+**Gives** one of "left", "right".
+
+#### `self:set_stuck_wall_side(stuck_wall_side)`
+
+Sets it: the side the stuck wall lies on.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `stuck_wall_side` | one of "left", "right" | The side the stuck wall lies on. |
+
+#### `self:stuck_wall_enemy()`
+
+The solid/frozen enemy she is stuck to, if any, shaken when she kicks off.
+
+**Gives** enemy or nil.
+
+#### `self:set_stuck_wall_enemy(stuck_wall_enemy?)`
+
+Sets it: the solid/frozen enemy she is stuck to, if any, shaken when she kicks off.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `stuck_wall_enemy` | enemy; may be left out | The solid/frozen enemy she is stuck to, if any, shaken when she kicks off. |
+
+#### `self:wall_stick_cooldown()`
+
+Updates left before she may stick to a wall again (prevents immediately re-sticking after kicking off or dropping).
+
+**Gives** whole number.
+
+#### `self:set_wall_stick_cooldown(wall_stick_cooldown)`
+
+Sets it: updates left before she may stick to a wall again (prevents immediately re-sticking after kicking off or dropping).
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `wall_stick_cooldown` | whole number | Updates left before she may stick to a wall again (prevents immediately re-sticking after kicking off or dropping). |
+
 ### spin_jumping_state: what your code may give
 
 #### `counted_picture(self)`
@@ -295,6 +372,16 @@ Sets it: whether this update is one on which the spin is ready to jump off a wal
 The picture of the spin she shows, as play counts it, held as long as her pictures are held where she is: so a spin in water turns as slowly as the cartridge's. Null while the spin's pictures are not counted.
 
 **Gives** whole number or nil.
+
+#### `easy_wall_jump_on(self, samus)`
+
+Whether Easy Wall Jump is enabled and allowed (disabled under TAS Sync / cartridge play).
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `samus` | samus | Samus, or any joined player. |
+
+**Gives** boolean: true while Easy Wall Jump is on and play is not held to the cartridge.
 
 #### `look(self)`
 
@@ -413,6 +500,17 @@ Counts the picture she shows on by an update, where the cartridge's movement rea
 | --- | --- | --- |
 | `samus` | samus | Samus, whose values name the pictures that sound under water. |
 | `swamped` | boolean | Whether she is wholly under a liquid that hinders her. |
+
+#### `launch_easy_wall_spin(self, owner, samus)`
+
+Launches her off the stuck wall as a spin jump facing the opposite wall, so touching the opposite wall sticks again automatically. Used when Easy Wall Jump is enabled.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `owner` | player | Samus, or any joined player. |
+| `samus` | samus | Her game player. |
+
+**Gives** spin_jumping_state: this spin jump state, continuing seamlessly across the shaft.
 
 #### `away_from_held(self, owner)`
 

@@ -117,9 +117,9 @@ public partial class BabyTurtle : Enemy
         Facing = Facing.Opposite();
         _speed = Values.CrawlSpeed;
         Play(Crawl, restart: true);
-        PixelRect samus = Room.Player.BodyRect;
+        PixelRect samus = TouchingPlayer.BodyRect;
         int halfWidth = Body is { } body ? body.Size.X / 2 : 0;
-        int x = Position.X.Whole >= Room.Player.Position.X.Whole ? samus.Right + halfWidth : samus.Left - halfWidth;
+        int x = Position.X.Whole >= TouchingPlayer.Position.X.Whole ? samus.Right + halfWidth : samus.Left - halfWidth;
         Position = new PixelPosition(Position.X.WithWhole(x), Position.Y);
         _doing = Doing.Crawling;
         MoveAcrossBy(Facing.Toward(Pixels.FromWhole(_speed)));
@@ -162,7 +162,7 @@ public partial class BabyTurtle : Enemy
                     // moonwalk's is the side she walks to.
                     _doing = Doing.SpinningFree;
                     Play("spinning", restart: true);
-                    Facing = Room.Player.PoseFacing;
+                    Facing = TargetPlayer.PoseFacing;
                     _speed = Values.SpinSpeed;
                     return;
                 }

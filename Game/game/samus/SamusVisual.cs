@@ -402,7 +402,7 @@ public partial class SamusVisual : PlayerVisual
     {
         if (_cover is null)
             return;
-        string armed = samus.Room.Session.Service<Schemes.SamusSchemes>().Armed(samus.Room.Session).Selected;
+        string armed = samus.Room.Session.Service<Schemes.SamusSchemes>().ArmedFor(samus.Room.Session, samus).Selected;
         if (armed != _coverSelected)
             (_coverSelected, _coverUnsteady) = (armed, _coverSteadyUpdates - 1);
         else if (_coverUnsteady > 0)
@@ -523,7 +523,7 @@ public partial class SamusVisual : PlayerVisual
     protected override string TimelineFor(Player player, string look)
     {
         var samus = (Samus)player;
-        bool suited = samus.SuitWorn != "power", low = samus.Inventory.Amount(Amounts.Energy) <= samus.Values.LowEnergy;
+        bool suited = samus.SuitWorn != "power", low = samus.EnergyNow <= samus.Values.LowEnergy;
         string[] inItsStead = [.. suited && low ? ["_suited_low"] : (string[])[], .. low ? ["_low"] : (string[])[], .. suited ? ["_suited"] : (string[])[]];
         return PlayerLooks.TimelineFor(samus.Timelines, look, samus.Facing.Word(), samus.HoldName, inItsStead);
     }

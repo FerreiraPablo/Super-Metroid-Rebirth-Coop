@@ -147,7 +147,7 @@ public partial class Metroid : Enemy
                 return;
             _escapeMovesLeft = EscapeMoves.Length;
             _moving = Moving.Escaping;
-            ((IDrained)Room.Player).SetDrainFlash(false);
+            ((IDrained)TouchingPlayer).SetDrainFlash(false);
             Play("chasing", restart: true);
             return;
         }
@@ -159,7 +159,7 @@ public partial class Metroid : Enemy
 
         // It is thrown back from what holds the first of her shots' places, whatever struck it, a bomb as much as a
         // shot, and from the room's corner when nothing holds that place; harder the further off that is.
-        PixelPosition from = ((IShoots)Room.Player).FirstShotStands;
+        PixelPosition from = ((IShoots)TargetPlayer).FirstShotStands;
         Velocity = new PixelVelocity(
             Pixels.FromWhole(Position.X.Whole - from.X.Whole).Share(1, 8),
             Pixels.FromWhole(Position.Y.Whole - from.Y.Whole).Share(1, 8));
@@ -194,15 +194,15 @@ public partial class Metroid : Enemy
     /// <param name="samus">The player it touches, whose suit lessens the share and whose energy is lost.</param>
     protected virtual void Drain(Player samus)
     {
-        int taken = _drained.Take(Values.DrainHundredths, ((IDrained)samus).SuitDivisor, samus.Inventory.Amount(Inventory.Energy));
+        int taken = _drained.Take(Values.DrainHundredths, ((IDrained)samus).SuitDivisor, samus.EnergyNow);
         if (taken > 0)
-            samus.Inventory.Lose(Inventory.Energy, taken);
+            samus.LoseEnergy(taken);
     }
 
     /// <inheritdoc/>
     protected override void Touch(Collider part)
     {
-        Player samus = Room.Player;
+        Player samus = TouchingPlayer;
         int aimY = samus.Position.Y.Whole - Values.AimAbove;
         if (samus.BodyPowers.Any(power => power.IsActive))
         {
@@ -232,7 +232,7 @@ public partial class Metroid : Enemy
         _moving = Moving.Attached;
 
         // Fastened on, it has her flash for as long as it holds her.
-        ((IDrained)Room.Player).SetDrainFlash(true);
+        ((IDrained)samus).SetDrainFlash(true);
         Play("draining", restart: true);
     }
 
@@ -296,7 +296,7 @@ public partial class Metroid : Enemy
     /// <inheritdoc/>
     protected override void OnDied()
     {
-        ((IDrained)Room.Player).SetDrainFlash(false);
+        ((IDrained)TouchingPlayer).SetDrainFlash(false);
 
         // Killed frozen by a missile, beside its death's own drop it leaves its full count more, scattered about, each
         // placed by a fresh random number. Killed by a power bomb's blast it leaves only its death's own.

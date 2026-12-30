@@ -120,17 +120,31 @@ Sets it: how far its pickup has gone since the room was set up.
 
 #### `self:touched()`
 
-Whether the player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then.
+Whether a player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then, to that player.
 
 **Gives** boolean.
 
 #### `self:set_touched(touched)`
 
-Sets it: whether the player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then.
+Sets it: whether a player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then, to that player.
 
 | Given | Written as | What it is |
 | --- | --- | --- |
-| `touched` | boolean | Whether the player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then. |
+| `touched` | boolean | Whether a player has touched it, uncovered, as it lay: it is collected on its next turn, wherever they are by then, to that player. |
+
+#### `self:touched_by()`
+
+The player who touched it as it lay, to whom it is given and whose its pickup then is.
+
+**Gives** player or nil.
+
+#### `self:set_touched_by(touched_by?)`
+
+Sets it: the player who touched it as it lay, to whom it is given and whose its pickup then is.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `touched_by` | player; may be left out | The player who touched it as it lay, to whom it is given and whose its pickup then is. |
 
 #### `self:type_field()`
 

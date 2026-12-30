@@ -268,7 +268,7 @@ public partial class GameLoad : SetUpMode
             // energy full, and whatever else Ceres left her (her speeds, a charge held, the safety of a hurt, what
             // she had selected) is gone. That starts the view's measure of her last move across again too.
             session.RenewPlayer();
-            session.Player.Inventory.Fill(Engine.Actors.Inventory.Energy);
+            session.Player.FillEnergy();
 
             // Landing moves the game to the landing's area, whose copy of the explored map the live map is loaded from.
             session.Service<KeptExploredMaps>().LoadLive(session.Layout.PlaceOf(room).Area);

@@ -496,6 +496,36 @@ VARIA's infinite Space Jump: no window of falling speed for the Space Jump. Off 
 
 **Gives** boolean.
 
+#### `self:easy_wall_jump()`
+
+Accessibility: touching a wall while spin jumping sticks to it so jumping launches a spin jump to the opposite wall. Off by default.
+
+**Gives** boolean.
+
+#### `self:grapple_auto_aim()`
+
+Accessibility: firing the grapple beam snaps toward the nearest grapple block within a forgiving cone. Off by default.
+
+**Gives** boolean.
+
+#### `self:grapple_hold_catch()`
+
+Accessibility: holding the grapple button automatically latches onto the first grapple block that enters range. Off by default.
+
+**Gives** boolean.
+
+#### `self:grapple_target_indicator()`
+
+Accessibility: highlights the nearest grapple block in range with a pulsing reticle. Off by default.
+
+**Gives** boolean.
+
+#### `self:permanent_grapple_blocks()`
+
+Accessibility: keeps temporary/disappearing grapple blocks solid so they never crumble away. Off by default.
+
+**Gives** boolean.
+
 #### `self:turn_aiming_down()`
 
 Turning in the air with down held: falling aiming straight down, or with the arm out, down held with the way behind turns Samus, where the cartridge's falls on the way she faces. On by default.
@@ -3140,6 +3170,36 @@ VARIA's speedkeep: a landing with speed across runs on at that speed. Off by def
 #### `infinite_space_jump(self)`
 
 VARIA's infinite Space Jump: no window of falling speed for the Space Jump. Off by default.
+
+**Gives** boolean.
+
+#### `easy_wall_jump(self)`
+
+Accessibility: touching a wall while spin jumping sticks to it so jumping launches a spin jump to the opposite wall. Off by default.
+
+**Gives** boolean.
+
+#### `grapple_auto_aim(self)`
+
+Accessibility: firing the grapple beam snaps toward the nearest grapple block within a forgiving cone. Off by default.
+
+**Gives** boolean.
+
+#### `grapple_hold_catch(self)`
+
+Accessibility: holding the grapple button automatically latches onto the first grapple block that enters range. Off by default.
+
+**Gives** boolean.
+
+#### `grapple_target_indicator(self)`
+
+Accessibility: highlights the nearest grapple block in range with a pulsing reticle. Off by default.
+
+**Gives** boolean.
+
+#### `permanent_grapple_blocks(self)`
+
+Accessibility: keeps temporary/disappearing grapple blocks solid so they never crumble away. Off by default.
 
 **Gives** boolean.
 

@@ -279,17 +279,17 @@ public partial class Beetom : Enemy
         }
 
         // A power that makes Samus's body a weapon meets it as it would any enemy.
-        if (Room.Player.BodyPowers.Any(power => power.IsActive))
+        if (TouchingPlayer.BodyPowers.Any(power => power.IsActive))
         {
             base.Touch(part);
-            Room.Player.BeInvincibleFor(0);
+            TouchingPlayer.BeInvincibleFor(0);
             return;
         }
 
         if (Feeding.SoundIsDue(Room, Values.FeedingSoundEvery, Values.FeedingSoundLeastEnergy))
             Sound(Values.FeedingSound);
         if (Updates % Values.BiteEvery == Values.BiteEvery - 1)
-            Room.Player.Sap(new Hit(Values.ContactDamage, HitSide.Enemies, HitKind.Contact) { Source = this });
+            TouchingPlayer.Sap(new Hit(Values.ContactDamage, HitSide.Enemies, HitKind.Contact) { Source = this });
     }
 
     /// <inheritdoc/>
