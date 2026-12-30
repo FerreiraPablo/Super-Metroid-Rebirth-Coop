@@ -12,7 +12,7 @@ namespace Game;
 public sealed class SaveRefill : IStationPrelude
 {
     /// <summary>Hers, whose amounts are filled.</summary>
-    private readonly Inventory _inventory;
+    private readonly Player _samus;
 
     /// <summary>What is filled, and how much of each an update gives.</summary>
     private readonly IReadOnlyList<SaveRefillData> _refills;
@@ -25,7 +25,7 @@ public sealed class SaveRefill : IStationPrelude
     {
         ArgumentNullException.ThrowIfNull(samus);
         ArgumentNullException.ThrowIfNull(refills);
-        _inventory = samus.Inventory;
+        _samus = samus;
         _refills = refills;
         ((IWarnsOfLowEnergy)samus).SilenceLowEnergyWarning();
     }
@@ -36,9 +36,19 @@ public sealed class SaveRefill : IStationPrelude
         bool filling = false;
         foreach (SaveRefillData refill in _refills)
         {
-            if (_inventory.IsFull(refill.Amount))
-                continue;
-            _inventory.Add(refill.Amount, refill.EachUpdate);
+            if (refill.Amount == Inventory.Energy)
+            {
+                if (_samus.EnergyNow >= _samus.EnergyCapacity)
+                    continue;
+                _samus.AddEnergy(refill.EachUpdate);
+            }
+            else
+            {
+                if (_samus.Inventory.IsFull(refill.Amount))
+                    continue;
+                _samus.Inventory.Add(refill.Amount, refill.EachUpdate);
+            }
+
             filling = true;
         }
 

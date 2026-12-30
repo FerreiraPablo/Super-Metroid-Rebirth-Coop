@@ -109,6 +109,9 @@ public static class Actions
     /// <summary>The menus' fourth button, the cartridge's Y: what it does is each screen's own.</summary>
     public static GameAction MenuFourth { get; } = new("menu_fourth");
 
+    /// <summary>Co-op quick warp to Player 1 or a visible ally (bound to LT / RT triggers).</summary>
+    public static GameAction CoopWarp { get; } = new("coop_warp");
+
     /// <summary>
     /// Whether <paramref name="input"/> asks a menu for <paramref name="action"/>, but not with confirm or the pause, as one button the
     /// player put both on gives them: that press is confirm's.

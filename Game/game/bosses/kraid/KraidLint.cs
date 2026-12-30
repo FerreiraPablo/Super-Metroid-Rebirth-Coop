@@ -262,7 +262,7 @@ public partial class KraidLint : Enemy
     /// <summary>Its point, meeting Samus, knocks her back and hurts her, and then is harmless until it comes out again.</summary>
     protected virtual void StrikeSamus()
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         if (_harmless || !_shown || samus.IsInvincible)
             return;
         int point = Position.X.Whole + Values.PointX;

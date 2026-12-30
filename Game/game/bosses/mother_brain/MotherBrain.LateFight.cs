@@ -545,7 +545,7 @@ public partial class MotherBrain
             case Rainbow.DecideNextAction:
                 if (--PhaseTimer > 0)
                     return false;
-                if (samus.Inventory.Amount(Inventory.Energy) >= Values.FinishOffEnergy)
+                if (samus.EnergyNow >= Values.FinishOffEnergy)
                 {
                     RainbowStage = Rainbow.ExtendNeck;
                     return false;
@@ -573,7 +573,7 @@ public partial class MotherBrain
         _beamBlasts.Begin();
         _beamSounding = false;
         (NeckTurn, NeckMoves, LowerNeckMove, UpperNeckMove) = (NeckSlow, true, NeckMove.BobDown, NeckMove.BobUp);
-        ((IDrained)samus).PinInBeam(samus.Inventory.Amount(Inventory.Energy) >= Values.SamusStandsEnergy);
+        ((IDrained)samus).PinInBeam(samus.EnergyNow >= Values.SamusStandsEnergy);
         RainbowStage = Rainbow.MoveSamusTowardWall;
     }
 
@@ -707,9 +707,9 @@ public partial class MotherBrain
     protected virtual void DrainSamus(Player samus)
     {
         Inventory inventory = samus.Inventory;
-        int energy = inventory.Amount(Inventory.Energy);
+        int energy = samus.EnergyNow;
         int taken = inventory.Can(Abilities.DrainProtection) ? 1 : 2;
-        inventory.Lose(Inventory.Energy, Math.Min(energy, taken));
+        samus.LoseEnergy(Math.Min(energy, taken));
         var her = (IDrained)samus;
         if (Room.Session.EnemyPasses % 4 == 0)
         {
@@ -718,7 +718,7 @@ public partial class MotherBrain
         }
 
         her.LoseOneToDrain(Amounts.PowerBombs);
-        if (inventory.Amount(Inventory.Energy) == 0)
+        if (samus.EnergyNow == 0)
             samus.Sap(new Hit(0, HitSide.Enemies, HitKind.Contact) { Source = this });
     }
 
@@ -845,7 +845,7 @@ public partial class MotherBrain
     /// <param name="samus">The player, asked how much energy they have and would lose to her shots.</param>
     protected virtual void ToyWithSamus(Player samus)
     {
-        int energy = samus.Inventory.Amount(Inventory.Energy);
+        int energy = samus.EnergyNow;
         if (samus.EnergyLostTo(HitOf("ring")) * 4 + 20 >= energy)
         {
             _finishOff = FinishOff.StandUp;

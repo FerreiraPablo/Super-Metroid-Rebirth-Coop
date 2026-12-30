@@ -114,6 +114,10 @@ public partial class DoorTransitionMode : GameMode
     /// <summary>The play the passage is made in, which changes its room under it and is handed back to at its end.</summary>
     private readonly PlayingMode _playing;
 
+    /// <summary>The player who entered the door: the first player in one-player play, or whichever co-operative player
+    /// stepped into the doorway, whose doorway position seeds the scroll.</summary>
+    private readonly Engine.Actors.Player _entering;
+
     /// <summary>The room the door leads to, by its scene's file.</summary>
     private readonly string _toRoom;
 
@@ -206,6 +210,7 @@ public partial class DoorTransitionMode : GameMode
         _loads = loads;
         _playing = playing;
         GameSession session = playing.Room.Session;
+        _entering = playing.Room.ExitEnteredBy ?? session.Player;
         var from = new ExitRef(playing.Room.SceneFilePath, door.Name);
         ExitRef to = session.Layout.LeadsTo(from)
             ?? throw new InvalidOperationException($"The door {from} leads nowhere in this world, and was entered all the same.");
@@ -441,6 +446,11 @@ public partial class DoorTransitionMode : GameMode
         {
             samus.BeShownUnplayed(HoldsShot(input));
             samus.SeeInput(input);
+            foreach (Engine.Actors.Player other in Session.Players.Skip(1))
+            {
+                if (!other.IsDeadWaiting && other is Samus joined)
+                    joined.BeShownUnplayed(false);
+            }
         }
 
         // From the update that places Samus for the next room's load to the one that finishes the scroll, the
@@ -537,9 +547,9 @@ public partial class DoorTransitionMode : GameMode
                 break;
 
             case Stage.MovingToScrollStart:
-                // The scroll starts from where she stands now; a door going down alone does not move her yet.
+                // The scroll starts from where the entering player stands now; a door going down alone does not move her yet.
                 Session.OpenUpdate();
-                _sourceSamus = samus.Position;
+                _sourceSamus = _entering.Position;
                 _stage = Stage.PlacingSamus;
                 break;
 
@@ -615,6 +625,7 @@ public partial class DoorTransitionMode : GameMode
                     samus.Position = new PixelPosition(samus.Position.X.WithWhole(x - x % HalfBlock + HalfBlock - 1), samus.Position.Y);
                 else if (_way == Door.Way.Left)
                     samus.Position = new PixelPosition(samus.Position.X.WithWhole(x - x % HalfBlock), samus.Position.Y);
+                SyncJoinedPlayers(samus);
                 room.ShowNow();
                 _stage = Stage.SteppingBlocks;
                 break;
@@ -653,6 +664,20 @@ public partial class DoorTransitionMode : GameMode
                     samus.ChangeState(RidingElevatorState.Of(samus));
                 else if (ride.DoorArmed && ride.GoesDown)
                     samus.TurnToFaceForward();
+                SyncJoinedPlayers(samus, clearVelocity: true);
+                if (ride.DoorArmed)
+                {
+                    foreach (Engine.Actors.Player other in Session.Players.Skip(1))
+                    {
+                        if (!other.IsDeadWaiting && other is Samus joined)
+                        {
+                            if (joined.State is not RidingElevatorState)
+                                joined.ChangeState(RidingElevatorState.Of(joined));
+                            else if (ride.GoesDown)
+                                joined.TurnToFaceForward();
+                        }
+                    }
+                }
                 room.ShowNow();
 
                 // A door forces the screen fully lit before the room beyond fades in, however dark a pause's fade left it.
@@ -863,7 +888,10 @@ public partial class DoorTransitionMode : GameMode
     {
         _playing.Room.BringInEnemies();
         if (Session.Service<ElevatorJourney>().TakeSetDownPlace() is { } place)
+        {
             samus.Position = new PixelPosition(samus.Position.X.WithWhole(place.X.Whole), Pixels.FromWhole(place.Y.Whole));
+            SyncJoinedPlayers(samus);
+        }
         _enemiesSetUp = true;
     }
 
@@ -879,10 +907,28 @@ public partial class DoorTransitionMode : GameMode
         _scrolled++;
         Session.Shown.Hold(_fromShift + (_toShift - _fromShift) * _scrolled / MovingUpdates);
         samus.Position = Stepped(samus.Position);
+        SyncJoinedPlayers(samus);
         if (_way is Door.Way.Right or Door.Way.Left)
             _stoodAtX = samus.Position.X.Whole;
         else
             _stoodAtY = samus.Position.Y.Whole;
+    }
+
+    /// <summary>Keeps every living co-operative player beside <paramref name="samus"/> through the door's scroll and
+    /// arrival so none is left off-screen where the next room was initially loaded before the scroll.</summary>
+    /// <param name="samus">The first player, carried through the doorway.</param>
+    /// <param name="clearVelocity">Whether to clear joined players' velocity as the passage finishes.</param>
+    private void SyncJoinedPlayers(Samus samus, bool clearVelocity = false)
+    {
+        foreach (Engine.Actors.Player other in Session.Players.Skip(1))
+        {
+            if (other.IsDeadWaiting)
+                continue;
+            other.Position = samus.Position;
+            other.Facing = samus.Facing;
+            if (clearVelocity)
+                other.Velocity = PixelVelocity.Zero;
+        }
     }
 
     private static int WithinScreen(int pixel) => ((pixel % SuperMetroid.RoomScreen) + SuperMetroid.RoomScreen) % SuperMetroid.RoomScreen;

@@ -257,7 +257,7 @@ public partial class Yard : Enemy
     /// <inheritdoc/>
     protected override void Touch(Collider part)
     {
-        Player samus = Room.Player;
+        Player samus = TouchingPlayer;
         bool towardIt = samus.Input.IsHeld(GameAction.Right) && !samus.Input.IsHeld(GameAction.Left) ? _faces == Facing.Left : _faces == Facing.Right;
         bool shrugsOff = _mood == Mood.Angry && _doing != Doing.Still && towardIt;
         if (!shrugsOff && (_doing == Doing.Airborne || samus.HasMomentum))
@@ -286,7 +286,7 @@ public partial class Yard : Enemy
     /// <inheritdoc/>
     protected override void Behave()
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         if (_doing != Doing.Airborne && Room.HasJustBegunShaking(_fallsWith!))
             Drop();
         WatchSamus(samus);
@@ -453,7 +453,7 @@ public partial class Yard : Enemy
             TakeOff();
             // Only the whole pixels of its speed are set; what fraction it had it keeps.
             _flight = new PixelVelocity(
-                _flight.X.WithWhole(Room.Player.PoseFacing == Facing.Left ? -Values.ShotLaunchSpeed : Values.ShotLaunchSpeed),
+                _flight.X.WithWhole(TargetPlayer.PoseFacing == Facing.Left ? -Values.ShotLaunchSpeed : Values.ShotLaunchSpeed),
                 _flight.Y.WithWhole(-Values.ShotLaunchSpeed));
         }
 
@@ -542,7 +542,7 @@ public partial class Yard : Enemy
             // It turns to face her as the cartridge's does: by crawling the other way round from the crawl it last had
             // (_crawledClockwise), and facing as that turned crawl does. So one that flew the other way from that
             // crawl still faces the way it flew.
-            int x = Position.X.Whole, samusX = Room.Player.Position.X.Whole;
+            int x = Position.X.Whole, samusX = TargetPlayer.Position.X.Whole;
             if (_faces == Facing.Right ? x >= samusX : x < samusX)
             {
                 _crawledClockwise = !_crawledClockwise;

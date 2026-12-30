@@ -139,6 +139,20 @@ Sets it: whether it counts as showing its moving picture, and not its still one.
 | --- | --- | --- |
 | `shows_moving` | boolean | Whether it counts as showing its moving picture, and not its still one. |
 
+#### `self:sink_delay()`
+
+Accessibility delay counter while a player stands on the platform before it begins sinking.
+
+**Gives** whole number.
+
+#### `self:set_sink_delay(sink_delay)`
+
+Sets it: accessibility delay counter while a player stands on the platform before it begins sinking.
+
+| Given | Written as | What it is |
+| --- | --- | --- |
+| `sink_delay` | whole number | Accessibility delay counter while a player stands on the platform before it begins sinking. |
+
 ### tripper: what your code may give
 
 #### `speed(self)`

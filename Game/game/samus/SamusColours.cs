@@ -37,8 +37,10 @@ namespace Game;
 /// </remarks>
 public sealed class SamusColours
 {
-    /// <summary>The name her colours are asked under on what shows her.</summary>
-    private const string Source = "samus";
+    /// <summary>The name her colours are asked under on what shows her. A joined player's is her own
+    /// (<see cref="Read(ContentLibrary, string, int)"/> by her place), so her shots and her pictures show
+    /// her colours apart from the first player's.</summary>
+    private readonly string _source;
 
     /// <summary>The path of the data file they were read from, which an error in it is reported against.</summary>
     private readonly string _file;
@@ -76,11 +78,15 @@ public sealed class SamusColours
     /// <summary>Her colours as the data writes them, every colouring anything names found among those it gives, in the starting ones.</summary>
     /// <param name="data">What the file holds.</param>
     /// <param name="file">The file's path, for errors.</param>
-    private SamusColours(SamusColoursData data, string file)
+    /// <param name="source">The name her colours are asked under on what shows her.</param>
+    /// <param name="suitHueTurns">How far round the colour wheel her suit's colourings are turned, in turns of a
+    /// whole wheel: nothing for the first player, whose colours are the data's exactly.</param>
+    private SamusColours(SamusColoursData data, string file, string source, double suitHueTurns)
     {
         _file = file;
-        _shades = new Colourings(data.Shades, file);
-        _layers = new ColourLayers(_shades, Source, SuitLayer, BeamsLayer, OverBeamsLayer, SuitlessLayer);
+        _source = source;
+        _shades = new Colourings(suitHueTurns == 0 ? data.Shades : TurnedSuitShades(data, suitHueTurns), file);
+        _layers = new ColourLayers(_shades, source, SuitLayer, BeamsLayer, OverBeamsLayer, SuitlessLayer);
         foreach ((string name, SamusGlowData glow) in data.Glows)
         {
             SamusGlow read = SamusGlow.From(glow);
@@ -109,11 +115,136 @@ public sealed class SamusColours
     /// <param name="content">Where the file is read from.</param>
     /// <param name="path">The file's path in the assets.</param>
     /// <exception cref="ContentException">The file cannot be read, or names a colouring it does not give.</exception>
-    public static SamusColours Read(ContentLibrary content, string path)
+    public static SamusColours Read(ContentLibrary content, string path) => Read(content, path, 0);
+
+    /// <summary>Reads the colours of the player in place <paramref name="slot"/> among a session's players: the
+    /// first player's exactly as the data writes them, and a joined player's with her suit's colourings turned
+    /// round the colour wheel by her place's turn, so each player is told from the others by her suit's hue where
+    /// her beams' colours stay the cartridge's. Her colours are asked under her own name besides.</summary>
+    /// <param name="content">Where the file is read from.</param>
+    /// <param name="path">The file's path in the assets.</param>
+    /// <param name="slot">Her place among the session's players, from 0.</param>
+    /// <exception cref="ContentException">The file cannot be read, or names a colouring it does not give.</exception>
+    public static SamusColours Read(ContentLibrary content, string path, int slot)
     {
         ArgumentNullException.ThrowIfNull(content);
         SamusColoursData data = content.Data<SamusColoursData>(path);
-        return ContentLibrary.Made(path, () => new SamusColours(data, path));
+        double turns = slot switch { 1 => 200.0 / 360, 2 => 110.0 / 360, 3 => 320.0 / 360, _ => 0 };
+        string source = slot > 0 ? $"samus_p{slot + 1}" : "samus";
+        return ContentLibrary.Made(path, () => new SamusColours(data, path, source, turns));
+    }
+
+    /// <summary>Every colouring, with the suit's own turned <paramref name="turns"/> of the colour wheel: the
+    /// colourings her suits, hurt, drain flashes, glows and death in her suit and out of it show. Her beams'
+    /// colourings, and what they whiten through in her death, stay as written.</summary>
+    /// <param name="data">What the file holds.</param>
+    /// <param name="turns">How far round the colour wheel, in turns.</param>
+    private static Dictionary<string, ColourChangeData> TurnedSuitShades(SamusColoursData data, double turns)
+    {
+        var suit = new HashSet<string>(StringComparer.Ordinal) { data.Starting, data.Hurt };
+        suit.UnionWith(data.Suits.Values);
+        suit.UnionWith(data.DrainFlash.Values);
+        foreach ((_, List<string> steps) in data.Death.Suits)
+            suit.UnionWith(steps);
+        suit.UnionWith(data.Death.Suitless);
+        foreach ((_, SamusGlowData glow) in data.Glows)
+        {
+            SamusGlow read = SamusGlow.From(glow);
+            foreach (ColouringStep step in read.Steps.Concat(read.PastEnd))
+                suit.Add(step.Colouring);
+        }
+
+        var turned = new Dictionary<string, ColourChangeData>(data.Shades, StringComparer.Ordinal);
+        foreach (string name in suit)
+        {
+            if (!data.Shades.TryGetValue(name, out ColourChangeData? places))
+                continue;
+            turned[name] = places.ToDictionary(
+                place => place.Key,
+                place => place.Value.ToDictionary(colour => colour.Key, colour => TurnColour(colour.Value, turns), StringComparer.Ordinal),
+                StringComparer.Ordinal);
+        }
+
+        // A suit whose colouring changes little or nothing of the pictures' own colours, as the power suit's does,
+        // has no colours of its own to turn: give it, and every suit, swaps for the whole of the suit palette the
+        // suits together change, each turned from the colour it changes. Her suit is turned whole, power suit and all.
+        var paletteByPlace = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (string name in data.Suits.Values.Concat([data.Starting]))
+        {
+            if (!data.Shades.TryGetValue(name, out ColourChangeData? places))
+                continue;
+            foreach ((string place, Dictionary<string, string> colours) in places)
+            {
+                if (!paletteByPlace.TryGetValue(place, out HashSet<string>? froms))
+                {
+                    froms = [];
+                    paletteByPlace[place] = froms;
+                }
+
+                froms.UnionWith(colours.Keys);
+            }
+        }
+
+        foreach (string name in data.Suits.Values.Concat([data.Starting]))
+        {
+            ColourChangeData places = [];
+            if (turned.TryGetValue(name, out ColourChangeData? kept))
+            {
+                foreach ((string place, Dictionary<string, string> colours) in kept)
+                    places[place] = new Dictionary<string, string>(colours, StringComparer.Ordinal);
+            }
+
+            foreach ((string place, HashSet<string> froms) in paletteByPlace)
+            {
+                if (!places.TryGetValue(place, out Dictionary<string, string>? colours))
+                {
+                    colours = new Dictionary<string, string>(StringComparer.Ordinal);
+                    places[place] = colours;
+                }
+
+                foreach (string from in froms)
+                {
+                    if (!colours.ContainsKey(from))
+                        colours[from] = TurnColour(from, turns);
+                }
+            }
+
+            turned[name] = places;
+        }
+
+        return turned;
+    }
+
+    /// <summary>One colour written as six hexadecimal digits (and two more of opacity where written), turned
+    /// <paramref name="turns"/> of the colour wheel from where it stands, keeping how bright and how strong it is.</summary>
+    /// <param name="hex">The colour as written.</param>
+    /// <param name="turns">How far round the colour wheel, in turns.</param>
+    private static string TurnColour(string hex, double turns)
+    {
+        if (hex.Length < 6 || !int.TryParse(hex[..6], System.Globalization.NumberStyles.HexNumber, null, out int rgb))
+            return hex;
+        double r = ((rgb >> 16) & 0xFF) / 255.0, g = ((rgb >> 8) & 0xFF) / 255.0, b = (rgb & 0xFF) / 255.0;
+        double most = Math.Max(r, Math.Max(g, b)), least = Math.Min(r, Math.Min(g, b)), span = most - least;
+        double hue = span == 0 ? 0
+            : most == r ? ((g - b) / span) % 6
+            : most == g ? (b - r) / span + 2
+            : (r - g) / span + 4;
+        hue = (hue / 6 + turns) % 1;
+        if (hue < 0)
+            hue += 1;
+        double saturation = most == 0 ? 0 : span / most;
+        double chroma = most * saturation, x = chroma * (1 - Math.Abs(hue * 6 % 2 - 1)), m = most - chroma;
+        (double rr, double gg, double bb) = hue switch
+        {
+            < 1.0 / 6 => (chroma, x, 0.0),
+            < 2.0 / 6 => (x, chroma, 0.0),
+            < 3.0 / 6 => (0.0, chroma, x),
+            < 4.0 / 6 => (0.0, x, chroma),
+            < 5.0 / 6 => (x, 0.0, chroma),
+            _ => (chroma, 0.0, x),
+        };
+        int R = (int)Math.Round((rr + m) * 255), G = (int)Math.Round((gg + m) * 255), B = (int)Math.Round((bb + m) * 255);
+        return $"{R:X2}{G:X2}{B:X2}{hex[6..]}";
     }
 
     /// <summary>The colouring her suit shows now, by name.</summary>
@@ -239,7 +370,7 @@ public sealed class SamusColours
         if (shown)
             _layers.ShowOnNew(thing);
         else
-            thing.Recolour(Source, []);
+            thing.Recolour(_source, []);
     }
 
     /// <summary>

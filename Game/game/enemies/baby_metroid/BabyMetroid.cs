@@ -189,7 +189,7 @@ public partial class BabyMetroid : Enemy
         // Whatever hit it, a bomb as much as a shot, it is knocked away from what holds the first of Samus's shots'
         // places, and from the room's corner when nothing holds it; harder the more the hit would have hurt.
         double strength = Math.Min(hit.Damage / 32.0, 15 / 16.0);
-        PushAwayFrom(((IShoots)Room.Player).FirstShotStands, Pixels.FromNumber(strength));
+        PushAwayFrom(((IShoots)TargetPlayer).FirstShotStands, Pixels.FromNumber(strength));
         return HitResult.Absorbed;
     }
 
@@ -198,7 +198,7 @@ public partial class BabyMetroid : Enemy
     {
         if (!_reactsToSamus)
             return;
-        Player samus = Room.Player;
+        Player samus = TouchingPlayer;
         StopFollowing();
         if (samus.State is SpinJumpingState && samus.Position.X.Whole >= ArenaLeft)
         {
@@ -447,7 +447,7 @@ public partial class BabyMetroid : Enemy
     protected virtual void DrainSamus(Player samus, PixelOffset shake)
     {
         Inventory inventory = samus.Inventory;
-        int energy = inventory.Amount(Inventory.Energy);
+        int energy = samus.EnergyNow;
         if (energy < 2)
         {
             samus.SpeedHalvings = 0;
@@ -482,7 +482,7 @@ public partial class BabyMetroid : Enemy
 
         StandOver(samus.Position + shake + PixelOffset.FromWhole(right ? 1 : 0, -20));
         int taken = inventory.Can(Abilities.DrainProtection) ? 2 : 4;
-        inventory.Lose(Inventory.Energy, taken >= energy ? energy - 1 : taken);
+        samus.LoseEnergy(taken >= energy ? energy - 1 : taken);
     }
 
     /// <summary>

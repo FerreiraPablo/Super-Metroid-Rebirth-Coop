@@ -105,7 +105,7 @@ Sets it: where the room's own tiles it covers with lie, whole tiles in the room'
 
 #### `self:player_is_in_a_reveal()`
 
-Whether the player's middle is within one of the places that reveal it.
+Whether any living player's middle is within one of the places that reveal it.
 
 **Gives** boolean: true while it is.
 
@@ -181,7 +181,7 @@ Where the room's own tiles it covers with lie, whole tiles in the room's own pix
 
 #### `player_is_in_a_reveal(self)`
 
-Whether the player's middle is within one of the places that reveal it.
+Whether any living player's middle is within one of the places that reveal it.
 
 **Gives** boolean: true while it is.
 

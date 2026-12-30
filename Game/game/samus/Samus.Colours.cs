@@ -213,13 +213,16 @@ public partial class Samus
     {
         ShowColoursRead();
         _beamsOwned = BeamsOwned;
-        _energyAtLastCheck = Inventory.Amount(Amounts.Energy);
+        _energyAtLastCheck = EnergyNow;
     }
 
     /// <summary>Reads her colours from her room's library and shows the suit she wears and her beams' colours.</summary>
     protected virtual void ShowColoursRead()
     {
-        _colours = SamusColours.Read(Room.Content, ColoursFile);
+        // Her place among the session's players, where a session has her: a joined player's suit colours are turned
+        // by it, so she is told from the first player by her hue.
+        int slot = Room.Session.PlayerSlot(this);
+        _colours = SamusColours.Read(Room.Content, ColoursFile, slot > 0 ? slot : 0);
         Colours.ShowSuit(Colours.SuitOf(SuitWorn));
         ShowBeamColours();
     }
@@ -597,7 +600,7 @@ public partial class Samus
     /// <param name="shotHeld">Whether a shot is held on that update.</param>
     protected virtual void LookAfterShown(bool shotHeld)
     {
-        int energy = Inventory.Amount(Amounts.Energy);
+        int energy = EnergyNow;
         if (energy < _energyAtLastCheck && _hurt == 0)
             _hurt = 1;
         _energyAtLastCheck = energy;

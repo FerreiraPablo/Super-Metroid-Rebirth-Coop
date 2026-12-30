@@ -206,6 +206,12 @@ Sets it: the end of its line it began at, and the end it is on its way to.
 | `x` | number | The end of its line it began at, and the end it is on its way to. Across. |
 | `y` | number | The end of its line it began at, and the end it is on its way to. Down. |
 
+#### `self:riders()`
+
+Who is riding it, where it is carrying: everyone taken with the player who set it off, held at its hold place together and let go together at the far end.
+
+**Gives** table, a list of player.
+
 ### carrier: what your code may give
 
 #### `size(self)`

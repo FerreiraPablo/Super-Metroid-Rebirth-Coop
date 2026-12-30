@@ -262,7 +262,7 @@ public partial class Ridley
     protected virtual string? CeresCutFireballingShort()
     {
         // With Samus nearly spent it stops breathing fire.
-        if (Room.Player.Inventory.Amount(Inventory.Energy) >= Values.SamusLowEnergy)
+        if (Room.Player.EnergyNow >= Values.SamusLowEnergy)
             return null;
         _ceresTimer = 9;
         return $"fireballing_end_{Side}";
@@ -281,7 +281,7 @@ public partial class Ridley
     /// <summary>One update of it aboard Ceres.</summary>
     protected virtual void BehaveOnCeres()
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         StepPieces();
         if (!HasLiftedOff)
             StepReveal();
@@ -341,7 +341,7 @@ public partial class Ridley
                     goto case CeresPhase.FakeRetreatMove;
                 }
 
-                if (samus.Inventory.Amount(Inventory.Energy) < Values.SamusLowEnergy)
+                if (samus.EnergyNow < Values.SamusLowEnergy)
                 {
                     _fighting = false;
                     BeginRetreat();

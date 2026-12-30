@@ -536,7 +536,7 @@ public partial class MotherBrain
         if (!Room.HasFreePlace)
             return;
         _handBeamAt = Position + PixelOffset.FromWhole(64, -48);
-        PixelPosition samus = Room.Player.Position;
+        PixelPosition samus = TargetPlayer.Position;
         // The angle is kept from straight down toward the right: the cartridge's aim, from whole pixels to whole
         // pixels, a quarter turn on.
         int aim = CartridgeAngles.AimAngle(samus.X.Whole - _handBeamAt.X.Whole, samus.Y.Whole - _handBeamAt.Y.Whole);

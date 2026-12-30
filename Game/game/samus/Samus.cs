@@ -385,7 +385,7 @@ public partial class Samus : Player, ICanBeSeized, IDrained, IGrapples, ILooksBy
             Room.Session.Sounds.Request(Sounds.SpeedBoosterResumed, channel: "samus");
         if (ChargeIsSounding)
             Room.Session.Sounds.Request(Sounds.ChargingResumed, channel: "weapons");
-        if (Inventory.Amount(Amounts.Energy) <= Values.LowEnergy)
+        if (EnergyNow <= Values.LowEnergy)
             Room.Session.Sounds.Request(Sounds.LowEnergy, channel: "warning");
         if (Grapple is { IsOut: true })
             Room.Session.Sounds.Request(Sounds.GrappleLatch, channel: "weapons");
@@ -2502,7 +2502,7 @@ public partial class Samus : Player, ICanBeSeized, IDrained, IGrapples, ILooksBy
     /// <param name="hundredths">The ongoing damage gathered on this update, in hundredths of an energy, before her suit divides it.</param>
     /// <returns>How many whole energy it takes now.</returns>
     protected override int OngoingPointsTaken(int hundredths) =>
-        _energyFraction.Take(hundredths, SuitDivisor, Inventory.Amount(Inventory.Energy));
+        _energyFraction.Take(hundredths, SuitDivisor, EnergyNow);
 
     /// <summary>
     /// Each thing of the room that burns her asks for the sound of her energy counting down, on the clock's cadence,
@@ -2513,7 +2513,7 @@ public partial class Samus : Player, ICanBeSeized, IDrained, IGrapples, ILooksBy
     protected override void OnRoomDamage(string source)
     {
         if (Values.RoomDamageSound.Length > 0 && Values.RoomDamageSoundEvery > 0 && Room.Session.Clock.Updates % Values.RoomDamageSoundEvery == 0
-            && Inventory.Amount(Inventory.Energy) >= Values.RoomDamageSoundLeastEnergy)
+            && EnergyNow >= Values.RoomDamageSoundLeastEnergy)
         {
             Room.Session.Sounds.Request(Values.RoomDamageSound, channel: "samus", priority: source == HeatName ? SoundPriority.Normal : SoundPriority.Low);
         }
@@ -2897,6 +2897,15 @@ public partial class Samus : Player, ICanBeSeized, IDrained, IGrapples, ILooksBy
         {
             _bombThrowWaiting = null;
             BombJump(waiting);
+        }
+
+        // Cheat: Moon Jump — hold or press Jump mid-air to keep rising indefinitely (works for all players).
+        if (!IsDeadWaiting && State.InControl && !IsOnGround
+            && (Input.IsHeld(GameAction.Jump) || JumpPressed)
+            && Room.Session.Service<Assists.TesterAssists>().Now(Room.Session).MoonJump == true
+            && State is not (GrapplingState or ShinesparkState or DyingState))
+        {
+            Rise(LaunchSpeed(offWall: false, Form));
         }
 
         // Her struggle against a grip is tried once she has moved, whatever she does in it: free, she stands.

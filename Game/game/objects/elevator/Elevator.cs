@@ -124,6 +124,10 @@ public partial class Elevator : RoomObject, Rooms.ILaysThings
     /// <summary>The timelines its data gives; none until that is read.</summary>
     private TimelineSet _timelines = TimelineSet.None;
 
+    /// <summary>Who is riding it, where a ride has begun: everyone standing on it as it set off, held above it
+    /// together until it comes to rest. Empty but on a ride.</summary>
+    private readonly List<Player> _riders = [];
+
     /// <inheritdoc/>
     public override bool ActsWithEnemies => true;
 
@@ -148,6 +152,8 @@ public partial class Elevator : RoomObject, Rooms.ILaysThings
         {
             // A ride is arriving: it starts from where rides arrive, with Samus on it.
             Position = new PixelPosition(Position.X, Position.Y.WithWhole(ArrivesAtY));
+            _riders.Clear();
+            _riders.Add(Room.Player);
             Hold(Room.Player);
             journey.SetDownAt(Room.Player.Position);
         }
@@ -212,7 +218,7 @@ public partial class Elevator : RoomObject, Rooms.ILaysThings
 
             case ElevatorJourney.Stage.Leaving:
                 MoveBy(ElevatorPace.Leaving(Speed, fast, journey.GoesDown, intoDoor: door is not null));
-                Hold(samus);
+                HoldRiders(samus);
                 CarryDisplay(samus);
                 break;
 
@@ -230,32 +236,79 @@ public partial class Elevator : RoomObject, Rooms.ILaysThings
         }
     }
 
+    /// <summary>Holds every rider above it: everyone standing on it as the ride set off, or the one player given
+    /// where the ride has no riders kept.</summary>
+    /// <param name="samus">The player given.</param>
+    protected virtual void HoldRiders(Player samus)
+    {
+        // Whoever arrives riding reaches this room in their riding state, brought in behind the first player after
+        // this elevator was set up for the ride: adopted here, so none is left riding air in the shaft.
+        foreach (Player who in Room.PlayersInRoom)
+        {
+            if (!who.IsDeadWaiting && who.State is RidingElevatorState && !_riders.Contains(who))
+                _riders.Add(who);
+        }
+
+        if (_riders.Count == 0)
+        {
+            Hold(samus);
+            return;
+        }
+
+        foreach (Player rider in _riders)
+        {
+            if (!rider.IsDeadWaiting)
+                Hold(rider);
+        }
+    }
+
     /// <summary>Its door armed, it starts the ride on a fresh press of its way; without one the door is disarmed.</summary>
     /// <param name="journey">The session's ride, which is begun or whose door is disarmed.</param>
     /// <param name="samus">Samus, whose press is read, and whose shots, bombs and charge are gone as the ride begins.</param>
     protected virtual void WaitForPress(ElevatorJourney journey, Player samus)
     {
-        if (!samus.Input.WasPressed(GoesDown ? GameAction.Down : GameAction.Up))
+        // Any living player's press of its way starts the ride, as the first player's does alone.
+        Player? pressing = Room.PlayersInRoom.FirstOrDefault(who => !who.IsDeadWaiting
+            && who.Input.WasPressed(GoesDown ? GameAction.Down : GameAction.Up));
+        if (pressing is null)
         {
             journey.Disarm();
             return;
         }
 
+        _riders.Clear();
+        foreach (Player who in Room.PlayersInRoom)
+        {
+            if (who.IsDeadWaiting)
+                continue;
+            var under = new PixelRect(who.BodyRect.Left, who.BodyRect.Bottom, who.BodyRect.Width, 1);
+            if (ReferenceEquals(who, pressing) || IsStoodOn(under, fromLeft: true) || IsStoodOn(under, fromLeft: false))
+                _riders.Add(who);
+        }
+
         Sound(DepartureSound, "objects");
         Sound(Sounds.SpinJumpStop, "samus");
-        samus.ChangeState(RidingElevatorState.Of(samus));
+        // Every rider takes the riding state, the presser among them; no one aboard is left standing in a ride
+        // somebody else pressed.
+        foreach (Player rider in _riders)
+            rider.ChangeState(RidingElevatorState.Of(rider));
 
         // Every shot and bomb of hers is gone, and her charge with them, and the wait her shots and bombs share is over.
-        // Each of her shot places keeps the part of a pixel of what held it, as when a room is left.
-        var settling = (ISettlesForARide)samus;
-        settling.KeepWhatShotPlacesHold();
+        // Each of her shot places keeps the part of a pixel of what held it, as when a room is left. Every rider's is
+        // settled so, whoever pressed.
+        foreach (Player rider in _riders)
+        {
+            var settling = (ISettlesForARide)rider;
+            settling.KeepWhatShotPlacesHold();
+            settling.ForgetCharge();
+            // A shot's glow of her suit ends where it stands, and a full charge's pulse starts over.
+            settling.EndShotGlow();
+            rider.Weapons.SetWait(0);
+        }
+
         foreach (Projectile shot in Room.Projectiles.Where(projectile => projectile.Side == HitSide.Player).ToList())
             Room.Remove(shot);
-        settling.ForgetCharge();
-        // A shot's glow of her suit ends where it stands, and a full charge's pulse starts over.
-        settling.EndShotGlow();
-        samus.Weapons.SetWait(0);
-        Hold(samus);
+        HoldRiders(samus);
         journey.Begin(GoesDown);
 
         // The display rides with her from here, at the height it shows her at now.
@@ -310,7 +363,7 @@ public partial class Elevator : RoomObject, Rooms.ILaysThings
         ShownView shown = Room.Session.Shown;
         if (stillReturning)
         {
-            Hold(samus);
+            HoldRiders(samus);
 
             // The display comes, evenly over what is left of the ride, to where the room puts it now.
             double left = Math.Max(1, Math.Ceiling(Math.Abs(Position.Y.Whole - _restY) / step));
@@ -325,11 +378,18 @@ public partial class Elevator : RoomObject, Rooms.ILaysThings
         journey.End();
         Sound(RestSound, "objects");
         Position = new PixelPosition(Position.X, Position.Y.WithWhole(_restY));
-        Hold(samus);
+        HoldRiders(samus);
 
         // She is let go still facing forward, and stays so until she is turned: nothing turns her afresh, so she is
         // not lifted, though the body she rode in was not the front view's.
         samus.ChangeState(StandingForwardState.Of(samus, turns: false));
+        foreach (Player rider in _riders)
+        {
+            if (!ReferenceEquals(rider, samus) && !rider.IsDeadWaiting)
+                rider.ChangeState(StandingForwardState.Of(rider, turns: false));
+        }
+
+        _riders.Clear();
     }
 
     /// <summary>Moves it up or down, through whatever is there.</summary>

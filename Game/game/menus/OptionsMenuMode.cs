@@ -568,6 +568,44 @@ public partial class OptionsMenuMode : GameMode
                     PlayFlag("Gameplay:FastSaves"),
                     PlayFlag("Gameplay:NoSavePrompt"),
                     PlayFlag("Gameplay:NoSavePause"),
+                    new("CO-OP CAMERA", () => new PlayerSettings(Session.Configuration).CoopCamera switch
+                    {
+                        CoopCameraMode.FitAll => "FIT ALL",
+                        CoopCameraMode.SplitScreen => "SPLIT",
+                        _ => "TELEPORT",
+                    }, by =>
+                    {
+                        var settings = new PlayerSettings(Session.Configuration);
+                        settings.CoopCamera = (CoopCameraMode)(((int)settings.CoopCamera + by + 3) % 3);
+                    }, About: "TELEPORT, FIT ALL, OR SPLIT (LT/RT WARPS)"),
+                ]),
+                .. Make.InGroup("menu_group_accessibility",
+                [
+                    PlayFlag("Gameplay:EasyWallJump"),
+                    PlayFlag("Gameplay:GrappleAutoAim"),
+                    PlayFlag("Gameplay:GrappleHoldCatch"),
+                    PlayFlag("Gameplay:GrappleTargetIndicator"),
+                    PlayFlag("Gameplay:PermanentGrappleBlocks"),
+                    new("FALLING PLATFORMS", () =>
+                    {
+                        int d = CartridgePlay.Holds(Session) ? 1 : new PlayerSettings(Session.Configuration).CrumbleDelay;
+                        return d switch { 0 => "NEVER FALL", 1 => "NORMAL", 2 => "2X DELAY", 4 => "4X DELAY", 8 => "8X DELAY", _ => $"{d}X DELAY" };
+                    }, by =>
+                    {
+                        if (CartridgePlay.Holds(Session))
+                            return;
+                        int[] choices = [0, 1, 2, 4, 8];
+                        var settings = new PlayerSettings(Session.Configuration);
+                        int idx = Array.IndexOf(choices, settings.CrumbleDelay);
+                        if (idx < 0)
+                            idx = 0;
+                        settings.CrumbleDelay = choices[(idx + by + choices.Length) % choices.Length];
+                    }, About: "STOP FALLING PLATFORMS OR INCREASE THEIR DELAY.", Locked: HeldToCartridge, HeldWhy: Make.WordsIfHad("menu_held_tas_sync")),
+                    PlayFlag("Gameplay:MapTeleport"),
+                    PlayFlag("Gameplay:QuickStart"),
+                    new("QUICK SAVE (F5)", () => "", OnConfirm: () => Saves.QuickState.QuickSave(Session), About: "SAVE CURRENT ROOM AND POSITION."),
+                    new("QUICK LOAD (F9)", () => "", OnConfirm: () => Saves.QuickState.QuickLoad(Session), About: "RESTORE LAST QUICK SAVE."),
+                    new("WARP TO ENTRY (F8)", () => "", OnConfirm: () => Saves.QuickState.WarpToRoomEntry(Session), About: "RETURN TO ROOM ENTRY TO UNDO SOFTLOCKS."),
                 ]),
             ], values: WideValueX),
 
@@ -596,6 +634,7 @@ public partial class OptionsMenuMode : GameMode
             [
                 Make.Toggle("menu_invincibility", () => assists.Invincible, on => assists.Invincible = on),
                 Make.Toggle("menu_infinite_ammo", () => assists.AmmoNeverRunsOut, on => assists.AmmoNeverRunsOut = on),
+                Make.Toggle("menu_moon_jump", () => assists.MoonJump == true, on => assists.MoonJump = on),
                 Make.Toggle("menu_all_equipment", () => assists.GrantsAllEquipment, on => assists.GrantsAllEquipment = on),
                 Make.Toggle("menu_unlock_tourian", () => assists.TourianOpen, on => assists.TourianOpen = on),
                 Make.Toggle("menu_reset_bosses", () => assists.ResetsBossesOnLoad, on => assists.ResetsBossesOnLoad = on),

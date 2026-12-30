@@ -674,8 +674,8 @@ public partial class Gunship : RoomObject, IShowsWork, ITriggerTarget
         Inventory inventory = samus.Inventory;
 
         // Her energy takes its two; what of them it has no room for goes to her reserves, on the same update.
-        EnergyRestore.Give(inventory, RefillEach);
-        bool shortOfAny = !inventory.IsFull(Inventory.Energy) || !inventory.IsFull(Amounts.ReserveEnergy);
+        EnergyRestore.Give(samus, RefillEach);
+        bool shortOfAny = samus.EnergyNow < samus.EnergyCapacity || !inventory.IsFull(Amounts.ReserveEnergy);
         foreach (string amount in new[] { Amounts.Missiles, Amounts.SuperMissiles, Amounts.PowerBombs })
         {
             inventory.Add(amount, RefillEach);

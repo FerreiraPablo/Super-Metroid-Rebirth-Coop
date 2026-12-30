@@ -175,7 +175,7 @@ public partial class MamaTurtle : Enemy
         // and moving: not while she poses or turns to go back in.
         bool hurts = _doing is Doing.LeavingShell or Doing.RisingToHover or Doing.Hovering or Doing.RisingToPeak
             or Doing.HoveringAtPeak or Doing.Falling;
-        if (hurts && _hurts is { Enabled: true } && !Room.Player.IsInvincible)
+        if (hurts && _hurts is { Enabled: true } && !TouchingPlayer.IsInvincible)
             base.Touch(part);
     }
 
@@ -201,10 +201,15 @@ public partial class MamaTurtle : Enemy
                 SetShellHeight(surface is { } height ? -height : 0);
                 if (surface is null || Solid is not { Enabled: true } shell)
                     return;
-                PixelRect rider = Room.Player.BodyRect;
-                int sunk = rider.Bottom - shell.RoomRect.Top;
-                if (sunk > 0 && Room.Player.Position.Y.Whole < Position.Y.Whole)
-                    ShiftPlayer(PixelOffset.FromWhole(0, -sunk));
+                foreach (Player riderPlayer in Room.PlayersInRoom)
+                {
+                    if (riderPlayer.IsDeadWaiting)
+                        continue;
+                    PixelRect rider = riderPlayer.BodyRect;
+                    int sunk = rider.Bottom - shell.RoomRect.Top;
+                    if (sunk > 0 && riderPlayer.Position.Y.Whole < Position.Y.Whole)
+                        ShiftPlayer(riderPlayer, PixelOffset.FromWhole(0, -sunk));
+                }
                 return;
 
             case Doing.Woken:

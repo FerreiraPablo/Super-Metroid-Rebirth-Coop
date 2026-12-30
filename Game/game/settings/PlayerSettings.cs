@@ -75,6 +75,22 @@ public readonly partial struct PlayerSettings(IConfiguration configuration)
     [Configuration("Gameplay:NoItemFanfare", Key = "PlaySettings:NoItemFanfare")]
     public partial bool NoItemFanfare { get; }
 
+    /// <summary>How co-op handles players who leave the main camera's view: FitAll (default), Teleport, or SplitScreen.</summary>
+    [Configuration("Coop:CoopCamera", Key = "PlaySettings:CoopCamera", Default = Engine.Core.CoopCameraMode.FitAll)]
+    public partial Engine.Core.CoopCameraMode CoopCamera { get; set; }
+
+    /// <summary>Accessibility: clicking a room on the pause map teleports all players there. Off by default.</summary>
+    [Configuration("Gameplay:MapTeleport", Key = "PlaySettings:MapTeleport", Default = false)]
+    public partial bool MapTeleport { get; set; }
+
+    /// <summary>Accessibility: falling/crumble platform delay (0 = never fall, 1 = normal, 2 = 2x, 4 = 4x, 8 = 8x). Normal by default.</summary>
+    [Configuration("Gameplay:CrumbleDelay", Key = "PlaySettings:CrumbleDelay", Default = 1, Min = 0, Max = 8, Step = 1)]
+    public partial int CrumbleDelay { get; set; }
+
+    /// <summary>Accessibility: skip intro, title, and file select on launch and load straight into the last used save slot. Off by default.</summary>
+    [Configuration("Gameplay:QuickStart", Key = "PlaySettings:QuickStart", Default = false)]
+    public partial bool QuickStart { get; set; }
+
     /// <summary>The control STYLE (#4295): CLASSIC, the default, MODERN, CUSTOM, or a mod's (<see cref="Schemes.SamusSchemes"/>).</summary>
     [Configuration("Controls:Style", Key = "ControlSettings:ControlStyle", Default = Schemes.ClassicScheme.Called)]
     public partial string ControlStyle { get; set; }

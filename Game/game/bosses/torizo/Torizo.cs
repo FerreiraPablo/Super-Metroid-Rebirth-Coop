@@ -445,7 +445,7 @@ public partial class Torizo : Boss
     {
         StepBellyGlow();
         ShowColours();
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         // Only a spin that shows itself the space jump's counts: the screw attack's, with the space jump on too, does not.
         // The count rolls over from 65,535 to nothing, as the cartridge's does.
         if (Golden)
@@ -598,7 +598,7 @@ public partial class Torizo : Boss
     protected override void OnCue(string cue)
     {
         Cue parts = Cue.Of(cue);
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         switch (parts[0])
         {
             case "stage":
@@ -938,7 +938,7 @@ public partial class Torizo : Boss
     /// </summary>
     protected override bool ConditionHolds(string condition)
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         int distance = Math.Abs(samus.Position.X.Whole - Position.X.Whole);
         switch (condition)
         {
@@ -1281,14 +1281,17 @@ public partial class Torizo : Boss
     /// </summary>
     protected virtual void GrantSecretCode()
     {
-        Player samus = Room.Player;
+        Player samus = TargetPlayer;
         if (!samus.Input.IsHeld(Commands.GoldenTorizoCode))
             return;
         Inventory inventory = samus.Inventory;
         foreach ((string amount, int quantity) in new[] { (Amounts.Energy, 700), (Amounts.ReserveEnergy, 300), (Amounts.Missiles, 100), (Amounts.SuperMissiles, 20), (Amounts.PowerBombs, 20) })
         {
             inventory.SetCapacity(amount, quantity);
-            inventory.Fill(amount);
+            if (amount == Amounts.Energy)
+                samus.FillEnergy();
+            else
+                inventory.Fill(amount);
         }
 
         foreach (string equipment in new[]

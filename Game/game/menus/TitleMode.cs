@@ -548,6 +548,9 @@ public partial class TitleMode : GameMode
             RestLit();
     }
 
+    /// <summary>Whether Quick Start has already been attempted once this launch (so Quit to Title still reaches the title screen).</summary>
+    private static bool _quickStartAttempted;
+
     /// <inheritdoc/>
     public override GameMode Step(GameInput input)
     {
@@ -556,6 +559,21 @@ public partial class TitleMode : GameMode
             light.Step(Session.Light.Given);
         TitleData data = Data();
         TitleOpeningData opening = data.Opening;
+        if (_starting && !_quickStartAttempted)
+        {
+            _quickStartAttempted = true;
+            if (CartridgePlay.Allows(Session, new Settings.PlayerSettings(Session.Configuration).QuickStart))
+            {
+                int slot = Session.Saves.ChosenSlot;
+                if (Session.Saves.Has(slot))
+                {
+                    Session.Slot = slot;
+                    GameLog.Write($"[quickstart] loading slot {slot}");
+                    return GameLoad.OfSlot(appears: false);
+                }
+            }
+        }
+
         if (_starting && GbaMovedMode.IsDue(Session))
             return new GbaMovedMode();
         if (_starting)

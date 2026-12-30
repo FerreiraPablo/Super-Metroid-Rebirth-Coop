@@ -112,6 +112,24 @@ public partial class SpinJumpingState : PlayerState, IPlayerLook
     /// <summary>Whether this update is one on which the spin is ready to jump off a wall it has found.</summary>
     private bool _showsReady;
 
+    /// <summary>Whether Easy Wall Jump currently has her stuck to a wall, ready to spin-jump across.</summary>
+    private bool _stuckToWall;
+
+    /// <summary>The side the stuck wall lies on.</summary>
+    private Facing _stuckWallSide;
+
+    /// <summary>The solid/frozen enemy she is stuck to, if any, shaken when she kicks off.</summary>
+    private Enemy? _stuckWallEnemy;
+
+    /// <summary>Updates left before she may stick to a wall again (prevents immediately re-sticking after kicking off or dropping).</summary>
+    private int _wallStickCooldown;
+
+    /// <summary>Whether Easy Wall Jump is enabled and allowed (disabled under TAS Sync / cartridge play).</summary>
+    /// <param name="samus">Samus, or any joined player.</param>
+    /// <returns>True while Easy Wall Jump is on and play is not held to the cartridge.</returns>
+    protected virtual bool EasyWallJumpOn(Samus samus) =>
+        Game.Settings.CartridgePlay.Allows(samus.Room.Session, samus.EasyWallJump);
+
     /// <summary>
     /// The look of the spin she is in, or of that spin braced against a wall on the updates it is ready to jump off
     /// one: the picture a wall jump is waited for in.
@@ -200,9 +218,26 @@ public partial class SpinJumpingState : PlayerState, IPlayerLook
         bool backward = input.IsHeld(owner.ActionBehind);
         _turnAsked = false;
 
+        if (_stuckToWall)
+        {
+            if (down)
+            {
+                _stuckToWall = false;
+                _stuckWallEnemy = null;
+                _showsReady = false;
+                _wallStickCooldown = 18;
+                owner.ComeToRest();
+                return Spinning(owner);
+            }
+
+            if (owner.JumpPressed)
+                return Spinning(owner);
+        }
+
         // Straightened out, she is in a jump once this update is done.
         if (owner.IsShotPressed(input))
         {
+            _stuckToWall = false;
             Aim asked = up ? (forward || backward ? Aim.DiagonalUp : Aim.Up) : down ? (forward || backward ? Aim.DiagonalDown : Aim.Down)
                 : angleUp ? Aim.DiagonalUp : angleDown ? Aim.DiagonalDown : Aim.Forward;
             return Straightened(owner, asked != Aim.Forward && input.WasPressed(Commands.ShootAsAimed) ? new AirStance(asked) : new AirStance(Aim.Forward, AirArm.Out));
@@ -252,7 +287,7 @@ public partial class SpinJumpingState : PlayerState, IPlayerLook
     /// <returns>Null: she is in the spin still.</returns>
     public override PlayerState? CarriedOn(Player owner)
     {
-        if (_turnAsked)
+        if (_turnAsked && !_stuckToWall)
             Turn(owner);
         return null;
     }
@@ -302,6 +337,46 @@ public partial class SpinJumpingState : PlayerState, IPlayerLook
     {
         var samus = (Samus)owner;
 
+        bool easyWallJump = EasyWallJumpOn(samus);
+        if (_wallStickCooldown > 0)
+            _wallStickCooldown--;
+
+        if (easyWallJump && _stuckToWall)
+        {
+            if (owner.IsOnGround)
+            {
+                _stuckToWall = false;
+                _stuckWallEnemy = null;
+                _showsReady = false;
+                return AirStance.FallAndLand(owner, this);
+            }
+
+            if (FeelForWall(owner, _stuckWallSide) is not ({ } heldGap, var heldEnemy) || heldGap > 2)
+            {
+                _stuckToWall = false;
+                _stuckWallEnemy = null;
+                _showsReady = false;
+            }
+            else
+            {
+                _stuckWallEnemy = heldEnemy;
+                if (owner.JumpPressed)
+                    return LaunchEasyWallSpin(owner, samus);
+
+                owner.ComeToRest();
+                owner.Drift();
+                _showsReady = true;
+                _pictureLeft = 0;
+                return null;
+            }
+        }
+        else if (!easyWallJump && _stuckToWall)
+        {
+            _stuckToWall = false;
+            _stuckWallEnemy = null;
+            _showsReady = false;
+        }
+
         bool swamped = IsSwamped(owner);
         CountPicture(samus, swamped);
         if (!swamped)
@@ -325,6 +400,30 @@ public partial class SpinJumpingState : PlayerState, IPlayerLook
         else if (owner.Steering == Steering.Steered)
             owner.Steering = Steering.Unsteered;
         owner.MoveAcross();
+
+        // Easy Wall Jump: stick to a wall when touching it mid-air while spinning toward it (for any player).
+        // Never stick if holding Down or if standing on the ground.
+        bool movingTowardWall = owner.Input.IsHeld(owner.ActionAhead)
+            || (owner.Facing == Facing.Right ? owner.Velocity.X > Pixels.Zero : owner.Velocity.X < Pixels.Zero);
+        if (easyWallJump && _wallStickCooldown == 0 && !owner.IsOnGround && !owner.Input.IsHeld(GameAction.Down)
+            && movingTowardWall
+            && FeelForWall(owner, owner.Facing) is ({ } stickGap, var stickEnemy) && stickGap <= 1)
+        {
+            _stuckToWall = true;
+            _stuckWallSide = owner.Facing;
+            _stuckWallEnemy = stickEnemy;
+            // Face away from the wall immediately so the wall_ready sprite braces against the wall
+            // and looks outward toward the opposite wall.
+            owner.Facing = _stuckWallSide.Opposite();
+            if (owner.JumpPressed)
+                return LaunchEasyWallSpin(owner, samus);
+
+            owner.ComeToRest();
+            owner.Drift();
+            _showsReady = true;
+            _pictureLeft = 0;
+            return null;
+        }
 
         switch (JumpsOffWall(owner))
         {
@@ -468,6 +567,34 @@ public partial class SpinJumpingState : PlayerState, IPlayerLook
         int[] turn = TurnPictures(samus);
         _picture = _picture >= turn.Length ? 1 : _picture + 1;
         _pictureLeft = turn[_picture - 1] + samus.PictureHold(asChangeBegins: false);
+    }
+
+    /// <summary>
+    /// Launches her off the stuck wall as a spin jump facing the opposite wall, so touching the opposite wall sticks
+    /// again automatically. Used when Easy Wall Jump is enabled.
+    /// </summary>
+    /// <param name="owner">Samus, or any joined player.</param>
+    /// <param name="samus">Her game player.</param>
+    /// <returns>This spin jump state, continuing seamlessly across the shaft.</returns>
+    protected virtual SpinJumpingState LaunchEasyWallSpin(Player owner, Samus samus)
+    {
+        Facing away = _stuckWallSide.Opposite();
+        _stuckWallEnemy?.ShakeFor(LaunchShakeUpdates);
+        _stuckToWall = false;
+        _stuckWallEnemy = null;
+        _showsReady = false;
+        _wallStickCooldown = 8;
+
+        owner.Facing = away;
+        owner.StopAcross();
+        owner.Velocity = owner.Velocity.WithX(away.Toward(owner.Moves(WallJumpingMoves).Top));
+        owner.Steering = Steering.Unsteered;
+        owner.Rise(owner.LaunchSpeed(offWall: true, owner.Form));
+        owner.Room.Session.Sounds.Request(Sounds.Land, channel: "samus");
+        BeginTurnPictures(samus);
+        AskForSpinSound(owner);
+        _looksForWalls = true;
+        return this;
     }
 
     /// <summary>What a fresh press of the jump at a wall comes to.</summary>

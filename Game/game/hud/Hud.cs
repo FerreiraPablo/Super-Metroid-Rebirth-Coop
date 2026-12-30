@@ -428,7 +428,7 @@ public partial class Hud : GameHud
 
         // Her energy: a tank for each hundred she can hold beyond the first, and what is left over as two digits; where it is
         // rolling to a new value, the tanks and the digits both of the value it has got to.
-        int energy = inventory.Amount(Inventory.Energy);
+        int energy = samus.EnergyNow;
         double energyShown = _answers?.Energy ?? energy;
         int tanks = Math.Min(inventory.Capacity(Inventory.Energy) / EnergyPerTank, MostTanks);
         Rect2I itemsArea = PartArea(1);
@@ -586,6 +586,13 @@ public partial class Hud : GameHud
             _facts = FactsOf(session, room, ofMod!, [PartArea(0), itemsArea, PartArea(2)], new HudTop(top.X, top.Y, !readout), countdown, named, readout ? null : selected);
         }
 
+        // Minimalistic, native-styled co-op follower HUD under the strip: coloured pixel-art Samus helmet,
+        // native HUD energy digits, tiny tank pips, slim micro-bar, secondary weapon tag, and respawn countdown.
+        if (session.Players.Count > 1)
+        {
+            DrawCoopHud(session, content, drawing, PartArea(0), session.Font);
+        }
+
         HudCanvasNode.Show(drawing);
         (_overlay ?? throw new InvalidOperationException("The HUD has not been presented.")).Refresh(session, ShowsControls);
         ShowWhiteOut(escape.Whitened);
@@ -716,7 +723,7 @@ public partial class Hud : GameHud
             new LookRect(-display.Margin.X, 0, display.Size.X, display.Size.Y), [Part(0), Part(1), Part(2)], top, countdown, marked, Carried: [],
             [.. room.Objects.OfType<Engine.World.Objects.IShowsWork>().Where(thing => thing.WorkDone is not null)
                 .Select(thing => new HudWork(thing.DoneMessage, thing.WorkDone!.Value, Menus.StationMessages.HudTells(session, thing.DoneMessage)))],
-            room.Player is Samus she && she.Inventory.Amount(Inventory.Energy) <= she.Values.LowEnergy, session.Clock.Updates, room.Player.HurtAt, session.PauseIsAsked, Death: null, Pause: null, Stations: [], Raining: false, EnergySeen, Map: null, MovedSeen, named);
+            room.Player is Samus she && she.EnergyNow <= she.Values.LowEnergy, session.Clock.Updates, room.Player.HurtAt, session.PauseIsAsked, Death: null, Pause: null, Stations: [], Raining: false, EnergySeen, Map: null, MovedSeen, named);
     }
 
     /// <summary>
@@ -1160,7 +1167,7 @@ public partial class Hud : GameHud
         string? auto = AutoOf(session, inventory);
         int from = drawing.All.Count, figures = _energyReadout.Draw(drawing, look, left, energy.Energy, energy.Tanks, inventory.Amount(Amounts.ReserveEnergy), reserves, auto);
         if (_stage is not null)
-            _energyDrawn = new EnergyDrawn(inventory.Amount(Inventory.Energy), energy.Energy, energy.Tanks, left, drawing, from, figures, reserves, reserves > 0 && auto is not null ? drawing.All.Count - 1 : null, look);
+            _energyDrawn = new EnergyDrawn(samus.EnergyNow, energy.Energy, energy.Tanks, left, drawing, from, figures, reserves, reserves > 0 && auto is not null ? drawing.All.Count - 1 : null, look);
         return place;
     }
 
@@ -1233,6 +1240,167 @@ public partial class Hud : GameHud
         // The mark blinks by the short count, which a door's scroll starts over.
         minimap.Here = MarksHere(session) ? minimap.Centre : null;
         minimap.Present(area, session.Progress, session.Content, session.Text);
+    }
+
+    /// <summary>Draws minimalistic, native-styled co-op player indicators under the HUD strip: a coloured pixel-art
+    /// Samus helmet, tiny tank pips, native Super Metroid energy digits with a slim micro-bar, compact secondary
+    /// weapon tag (only when armed), and a clean respawn countdown / START prompt while waiting to rejoin.</summary>
+    private void DrawCoopHud(GameSession session, ContentLibrary content, HudDrawing drawing, Rect2I stripTop, LetterFont? font)
+    {
+        (Color Main, Color Bright, Color Dark, Color Visor)[] palette =
+        [
+            (new Color(0.95f, 0.62f, 0.16f), new Color(1.00f, 0.88f, 0.45f), new Color(0.46f, 0.24f, 0.06f), new Color(0.40f, 1.00f, 0.55f)), // P1 Amber
+            (new Color(0.24f, 0.66f, 1.00f), new Color(0.66f, 0.90f, 1.00f), new Color(0.10f, 0.28f, 0.52f), new Color(0.55f, 1.00f, 0.85f)), // P2 Blue
+            (new Color(0.28f, 0.86f, 0.44f), new Color(0.70f, 1.00f, 0.76f), new Color(0.10f, 0.36f, 0.18f), new Color(0.85f, 1.00f, 0.45f)), // P3 Green
+            (new Color(0.98f, 0.34f, 0.66f), new Color(1.00f, 0.72f, 0.88f), new Color(0.44f, 0.12f, 0.28f), new Color(0.55f, 0.95f, 1.00f)), // P4 Pink
+        ];
+
+        Schemes.SamusSchemes schemes = session.Service<Schemes.SamusSchemes>();
+        LetterFont figures = LetteringOf(content, StripWords.Figures);
+        bool pulseOn = (session.Clock.Updates / 10) % 2 == 0;
+        int totalTanks = Math.Min(session.Player.Inventory.Capacity(Inventory.Energy) / EnergyPerTank, MostTanks);
+        bool showTanks = totalTanks > 0;
+        int rowStep = showTanks ? 15 : 12;
+
+        // Show P1 only while P1 is dead waiting (to display their revive countdown / START prompt),
+        // and every joined player (P2..P4) at all times.
+        int row = 0;
+        for (int slot = 0; slot < session.Players.Count; slot++)
+        {
+            Player who = session.Players[slot];
+            bool dead = who.IsDeadWaiting || who.IsDying;
+            if (slot == 0 && !dead)
+                continue;
+
+            (Color main, Color bright, Color dark, Color visor) = palette[Math.Clamp(slot, 0, palette.Length - 1)];
+            var at = new Vector2I(stripTop.Position.X + 4, stripTop.Position.Y + stripTop.Size.Y + 3 + row * rowStep);
+            row++;
+
+            bool lowHp = !dead && who.EnergyNow <= 30;
+            Color helmMain = dead ? new Color(0.38f, 0.34f, 0.38f) : lowHp && pulseOn ? new Color(1.00f, 0.32f, 0.26f) : main;
+            Color helmBright = dead ? new Color(0.52f, 0.48f, 0.52f) : lowHp && pulseOn ? new Color(1.00f, 0.72f, 0.64f) : bright;
+            Color helmDark = dead ? new Color(0.18f, 0.16f, 0.18f) : dark;
+            Color helmVisor = dead
+                ? (pulseOn ? new Color(0.75f, 0.18f, 0.18f) : new Color(0.22f, 0.08f, 0.10f))
+                : visor;
+
+            // Coloured 9x7 pixel-art Samus helmet icon (no heavy box border, clean dark outline).
+            DrawSamusHelmet(drawing, at + new Vector2I(0, showTanks && !dead ? 3 : 1), helmMain, helmBright, helmDark, helmVisor);
+
+            const int infoX = 12;
+            if (dead)
+            {
+                int remainingUpdates = Math.Max(0, Engine.World.Room.RespawnWaitUpdates - who.DeadWaitingFor);
+                bool ready = who.IsDeadWaiting && remainingUpdates == 0;
+                if (font is not null)
+                {
+                    if (ready)
+                    {
+                        Color col = pulseOn ? new Color(0.45f, 1.00f, 0.60f) : Colors.White;
+                        drawing.Words("START", font, at + new Vector2I(infoX + 1, 1), new Color(0.03f, 0.03f, 0.05f));
+                        drawing.Words("START", font, at + new Vector2I(infoX, 0), col);
+                    }
+                    else
+                    {
+                        int seconds = (int)Math.Ceiling(remainingUpdates / 60.0);
+                        string label = $"{seconds:00}";
+                        drawing.Words(label, figures, at + new Vector2I(infoX + 1, 1), new Color(0.03f, 0.03f, 0.05f));
+                        drawing.Words(label, figures, at + new Vector2I(infoX, 0), new Color(1.00f, 0.62f, 0.42f));
+                    }
+                }
+
+                // Slim 2px respawn progress bar right underneath.
+                const int barW = 36;
+                double progress = ready ? 1.0 : 1.0 - (double)remainingUpdates / Engine.World.Room.RespawnWaitUpdates;
+                int fillW = (int)Math.Round(barW * Math.Clamp(progress, 0.0, 1.0));
+                drawing.Fill(new Rect2I(at + new Vector2I(infoX, 8), new Vector2I(barW + 2, 4)), new Color(0.03f, 0.03f, 0.05f, 0.85f));
+                if (fillW > 0)
+                {
+                    Color fill = ready ? (pulseOn ? new Color(0.40f, 1.00f, 0.58f) : new Color(0.22f, 0.78f, 0.40f)) : new Color(0.90f, 0.34f, 0.26f);
+                    drawing.Fill(new Rect2I(at + new Vector2I(infoX + 1, 9), new Vector2I(fillW, 2)), fill);
+                }
+
+                continue;
+            }
+
+            // Tiny native-style Energy Tank pips (3x3 px, clean dark shadow) above the energy readout.
+            int digitsY = 0;
+            if (showTanks)
+            {
+                int fullTanks = who.EnergyNow / EnergyPerTank;
+                for (int t = 0; t < totalTanks; t++)
+                {
+                    var pipAt = at + new Vector2I(infoX + t * 4, 0);
+                    bool full = t < fullTanks;
+                    drawing.Fill(new Rect2I(pipAt, new Vector2I(3, 3)), new Color(0.03f, 0.03f, 0.05f));
+                    drawing.Fill(new Rect2I(pipAt, new Vector2I(2, 2)), full ? bright : new Color(0.22f, 0.24f, 0.30f));
+                }
+
+                digitsY = 4;
+            }
+
+            // Native Super Metroid HUD energy digits (00..99 like Player 1's native HUD) + crisp 1px dark shadow.
+            string energyText = (who.EnergyNow % EnergyPerTank).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+            Color digitCol = lowHp && pulseOn ? new Color(1.00f, 0.36f, 0.28f) : Colors.White;
+            drawing.Words(energyText, figures, at + new Vector2I(infoX + 1, digitsY + 1), new Color(0.03f, 0.03f, 0.05f));
+            drawing.Words(energyText, figures, at + new Vector2I(infoX, digitsY), digitCol);
+
+            // Slim 2px micro health bar right next to the native digits (borderless, crisp dark shadow).
+            const int microX = infoX + 19, microW = 24;
+            int microY = digitsY + 3;
+            drawing.Fill(new Rect2I(at + new Vector2I(microX, microY - 1), new Vector2I(microW + 2, 4)), new Color(0.03f, 0.03f, 0.05f, 0.85f));
+            int filled = who.EnergyCapacity <= 0 ? 0 : (int)Math.Round(microW * Math.Clamp((double)who.EnergyNow / who.EnergyCapacity, 0.0, 1.0));
+            if (filled > 0)
+            {
+                Color barCol = lowHp ? (pulseOn ? new Color(1.00f, 0.28f, 0.22f) : new Color(0.88f, 0.48f, 0.16f)) : main;
+                drawing.Fill(new Rect2I(at + new Vector2I(microX + 1, microY), new Vector2I(filled, 2)), barCol);
+                drawing.Fill(new Rect2I(at + new Vector2I(microX + 1, microY), new Vector2I(filled, 1)), lowHp ? new Color(1.00f, 0.76f, 0.56f) : bright);
+            }
+
+            // Compact secondary weapon tag — only shown when a non-beam weapon is armed to keep the HUD uncluttered.
+            string armedName = who is Samus follower ? schemes.ArmedFor(session, follower).Shown : "";
+            (string Tag, Color Colour)? weapon = armedName switch
+            {
+                Amounts.Missiles => ("M", new Color(1.00f, 0.62f, 0.26f)),
+                Amounts.SuperMissiles => ("S", new Color(0.45f, 1.00f, 0.45f)),
+                Amounts.PowerBombs => ("P", new Color(1.00f, 0.88f, 0.30f)),
+                Equipment.GrappleBeam => ("G", new Color(0.45f, 0.92f, 1.00f)),
+                Equipment.XrayScope => ("X", new Color(0.85f, 0.65f, 1.00f)),
+                _ => null,
+            };
+            if (weapon is { } w && font is not null)
+            {
+                var tagAt = at + new Vector2I(microX + microW + 4, digitsY);
+                drawing.Words(w.Tag, font, tagAt + new Vector2I(1, 1), new Color(0.03f, 0.03f, 0.05f));
+                drawing.Words(w.Tag, font, tagAt, w.Colour);
+            }
+        }
+    }
+
+    /// <summary>Draws a crisp 9x7 pixel-art Samus helmet icon tinted in the player's suit hue.</summary>
+    private static void DrawSamusHelmet(HudDrawing drawing, Vector2I at, Color main, Color bright, Color dark, Color visor)
+    {
+        Color outline = new(0.03f, 0.03f, 0.05f);
+        // Dark silhouette outline
+        drawing.Fill(new Rect2I(at + new Vector2I(2, 0), new Vector2I(5, 1)), outline);
+        drawing.Fill(new Rect2I(at + new Vector2I(1, 1), new Vector2I(7, 1)), outline);
+        drawing.Fill(new Rect2I(at + new Vector2I(0, 2), new Vector2I(9, 3)), outline);
+        drawing.Fill(new Rect2I(at + new Vector2I(1, 5), new Vector2I(7, 1)), outline);
+        drawing.Fill(new Rect2I(at + new Vector2I(2, 6), new Vector2I(5, 1)), outline);
+
+        // Helmet dome & cheek plates in suit hue
+        drawing.Fill(new Rect2I(at + new Vector2I(2, 1), new Vector2I(5, 1)), main);
+        drawing.Fill(new Rect2I(at + new Vector2I(3, 1), new Vector2I(3, 1)), bright);
+        drawing.Fill(new Rect2I(at + new Vector2I(1, 2), new Vector2I(7, 3)), main);
+        drawing.Fill(new Rect2I(at + new Vector2I(1, 4), new Vector2I(2, 1)), dark);
+        drawing.Fill(new Rect2I(at + new Vector2I(6, 4), new Vector2I(2, 1)), dark);
+        drawing.Fill(new Rect2I(at + new Vector2I(2, 5), new Vector2I(5, 1)), dark);
+        drawing.Fill(new Rect2I(at + new Vector2I(3, 5), new Vector2I(3, 1)), main);
+
+        // Iconic glowing T-visor
+        drawing.Fill(new Rect2I(at + new Vector2I(2, 2), new Vector2I(5, 2)), visor);
+        drawing.Fill(new Rect2I(at + new Vector2I(4, 4), new Vector2I(1, 2)), visor);
+        drawing.Fill(new Rect2I(at + new Vector2I(3, 2), new Vector2I(2, 1)), Colors.White);
     }
 
     /// <summary>Reads its values from its data file.</summary>
